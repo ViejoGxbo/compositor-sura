@@ -470,3 +470,5 @@ button,.ficha,.op{transition:transform .1s,background-color .15s,border-color .1
 .ex-subir{min-height:34px;align-items:center;padding:0 14px;border:1.5px solid #0332C6;border-radius:999px;background:#fff;color:#0332C6;font-weight:600}
 .ex-subir:hover{background:#E2E8FA}
 .ex-subir:focus-within{outline:2px solid #0332C6;outline-offset:2px}
+.fondos .ph-blanco{background:#fff;border:1.5px dashed #8089C4;box-sizing:border-box;position:relative}
+.fondos .ph-blanco::after{content:"";position:absolute;left:50%;bottom:22%;width:22%;height:6%;transform:translateX(-50%);border-radius:50%;background:#D9DEF2}

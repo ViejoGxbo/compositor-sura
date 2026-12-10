@@ -66,7 +66,7 @@ const fraseAntes = {};
 function pintarFrase() {
   const choque = M.choqueTexto(), gente = !!M.avisoGente();
   let h = `Quiero ${ficha('fam', FAM_T[S.fam])} donde ${F.acc.trim() ? ficha('acc', F.acc.trim()) : ficha('acc', 'escribe qué pasa', 'vacia')}. `;
-  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', CIELO_T[S.cielo])}. ` : `Va sobre fondo blanco, sin escenario. `;
+  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', CIELO_T[S.cielo])}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
   h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
   if (S.fam !== 'spot') h += `La toma es ${ficha('toma', TOMAS[F.toma || ''][0])}. `;
   if (S.pz.p) h += `Se siente ${ficha('emo', emoTxt())}. `;
@@ -408,7 +408,7 @@ function contenidoPop(k) {
         <h4>Ideas</h4><div class="ideas">${ideas.map(a => `<button data-idea="${esc(a)}">${esc(cap(a))}</button>`).join('')}</div>
         <div class="pie-pop"><button class="btn prim" data-listo>Listo</button></div>`;
     }
-    case 'fondo': return `<h4>¿Dónde pasa?</h4><div class="fondos">${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fondo === v}" title="${esc(f.d)}"><i class="ph">${FondosWire.svg(v)}</i><span>${esc(f.n)}</span></button>`).join('')}</div>`;
+    case 'fondo': return `<h4>¿Dónde pasa?</h4><div class="fondos"><button data-set-blanco aria-pressed="${S.fam === 'spot'}" title="Personas u objetos sobre blanco, sin piso, cielo ni escenario."><i class="ph ph-blanco"></i><span>Fondo blanco</span></button>${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fam !== 'spot' && S.fondo === v}" title="${esc(f.d)}"><i class="ph">${FondosWire.svg(v)}</i><span>${esc(f.n)}</span></button>`).join('')}</div>`;
     case 'cielo': return `<h4>Cielo</h4><div class="ops dos">${Object.entries(M.CIELO).map(([v, c]) => op('set-cielo', v, S.cielo === v, c.n)).join('')}</div>`;
     case 'gente': return `<h4>Personas</h4><div class="conta"><button data-n="-1" aria-label="Una persona menos">−</button><b>${S.pz.p ? S.n : 0}</b><button data-n="1" aria-label="Una persona más">+</button><span class="nota">Exactamente las que aparecen. Ni una más.</span></div>
       ${S.pz.p ? `<div class="fila-fig" aria-hidden="true">${grupo([...S.people.map(p => Fig.persona(p, '', pielHex(p.piel))), ...S.pets.map(m => Fig.mascota(m))]).html}</div>` : ''}
@@ -524,7 +524,8 @@ pop.addEventListener('click', e => {
   if ('listo' in d) return cerrarPop(true);
   if (d.idea) { cambio(() => { F.acc = d.idea; const n = M.contarGente(); S.n = n; S.pz.p = true; }); return; }
   if (d.setFam) return cambio(() => { S.fam = d.setFam; });
-  if (d.setFondo) return cambio(() => { const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); });
+  if ('setBlanco' in d) return cambio(() => { if (S.fam !== 'spot') F.famAntes = S.fam; S.fam = 'spot'; });
+  if (d.setFondo) return cambio(() => { if (S.fam === 'spot') S.fam = F.famAntes && F.famAntes !== 'spot' ? F.famAntes : 'banner'; const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); });
   if (d.setCielo) return cambio(() => { S.cielo = d.setCielo; });
   if (d.n) return cambio(() => { const n = (S.pz.p ? S.n : 0) + +d.n; if (n <= 0) { S.pz.p = false; S.n = 1; } else { S.pz.p = true; S.n = Math.min(8, n); } });
   if (d.addpet) return cambio(() => { const m = M.mascota(); m.tipo = d.addpet; S.pets.push(m); });
