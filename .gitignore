@@ -1,0 +1,4 @@
+# copias de respaldo locales
+*.antes*.js
+*.antes*.css
+.claude/

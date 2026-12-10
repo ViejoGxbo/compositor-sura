@@ -1,0 +1,828 @@
+{
+const M = window.Motor, S = M.S, F = M.F;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const leerLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const BORRADOR = 'sura-v2-borrador', BIBLIO = 'sura-v2-biblioteca';
+
+/* ---------- textos de la frase ---------- */
+const FONDO_ART = {calle:'una calle de barrio',avenida:'una avenida urbana',aerea:'una ciudad vista desde arriba',rural:'una carretera rural',playa:'la playa',atardecer:'la naturaleza al atardecer',contrapicado:'unas fachadas vistas desde abajo',marco:'una vista desde un balcón',interior:'un interior',cabina:'el interior de un carro, visto desde el asiento de atrás'};
+const CIELO_T = {dia:'de día',atardecer:'al atardecer',blanco:'con el cielo fundido a blanco',noche:'de noche'};
+const FAM_T = {spot:'una ilustración suelta',vineta:'una escena en viñeta',banner:'un banner completo'};
+const TXT_T = {'':'sin texto','mitad izquierda':'a la izquierda','parte superior':'arriba','mitad derecha':'a la derecha'};
+const LIB_T = {'en la mitad izquierda':'a la izquierda','en el centro':'al centro','en la mitad derecha':'a la derecha'};
+const TOMAS = {
+  '':  ['según la escena', 'ChatGPT elige la distancia.', ''],
+  gpg: ['gran plano general', 'El lugar manda; las personas se ven pequeñas.', 'GRAN PLANO GENERAL: cámara lejos; el lugar es el protagonista y las personas ocupan solo entre el 10 y el 20 % de la altura de la imagen, de cuerpo entero.'],
+  pg:  ['plano general', 'Cuerpo entero, con su entorno alrededor.', 'PLANO GENERAL: personas de cuerpo entero ocupando entre el 30 y el 45 % de la altura, con su entorno visible alrededor.'],
+  pa:  ['plano americano', 'De las rodillas para arriba.', 'PLANO AMERICANO: personas cortadas a la altura de las rodillas por el borde inferior, ocupando cerca del 70 % de la altura; el fondo se ve detrás.'],
+  pm:  ['plano medio', 'De la cintura para arriba.', 'PLANO MEDIO: personas de la cintura para arriba, cortadas por el borde inferior, ocupando entre el 60 y el 80 % de la altura; el fondo se ve detrás, más simple.'],
+  pp:  ['primer plano', 'Cara y hombros, muy cerca.', 'PRIMER PLANO: cara y hombros de la persona principal, ocupando gran parte de la altura; el fondo se reduce a pocas formas planas y simples.'],
+  pd:  ['plano detalle', 'Manos u objeto, muy de cerca.', 'PLANO DETALLE: muy de cerca sobre las manos o el objeto de la acción; las personas no se ven completas.']
+};
+const CORTA = /^(pa|pm|pp|pd)$/;
+const ZONA_TXT = {'mitad izquierda': 'el 40 % izquierdo de la imagen (de arriba abajo)', 'mitad derecha': 'el 40 % derecho de la imagen (de arriba abajo)', 'parte superior': 'el 30 % superior de la imagen (de lado a lado)'};
+const FEM = /moto|grúa|van|camioneta/;
+const sinHex = t => t.replace(/ \(#.*\)/, '');
+const hexDe = t => (t.match(/#[0-9A-F]{6}/i) || [t === 'blanco' ? '#FFFFFF' : '#0332C6'])[0];
+const vehTxt = () => S.pz.v ? `${FEM.test(F.vtipo) ? 'una' : 'un'} ${F.vtipo} ${sinHex(F.vcolor)}` : 'ningún vehículo';
+const genteTxt = () => {
+  const p = S.pz.p ? (S.n === 1 ? '1 persona' : S.n + ' personas') : '';
+  const m = S.pz.p && S.pets.length ? (S.pets.length === 1 ? `${/gata|loro|conejo/.test(S.pets[0].tipo) ? 'un' : 'un'} ${S.pets[0].tipo}` : S.pets.length + ' mascotas') : '';
+  return [p, m].filter(Boolean).join(' con ') || 'nadie';
+};
+const emoTxt = () => S.emo.length ? S.emo.join(' y ') : 'calidez';
+
+/* ---------- estado, historial y borrador ---------- */
+const CAMPOS_S = ['prod','fam','modo','entrega','pz','fondo','cielo','n','people','pets','pal','emo'];
+const foto = () => JSON.stringify({S: Object.fromEntries(CAMPOS_S.map(k => [k, S[k]])), F: {...F}});
+const poner = txt => { const o = JSON.parse(txt); Object.assign(S, JSON.parse(JSON.stringify(o.S))); Object.assign(F, o.F); S.done = {}; };
+const hist = [];
+function cambio(fn) { hist.push(foto()); if (hist.length > 60) hist.shift(); fn(); sincronizar(); pintar(); }
+function deshacer() { if (!hist.length) return; poner(hist.pop()); pintar(); aviso('Cambio deshecho'); }
+function sincronizar() {
+  S.pz.e = S.fam !== 'spot';
+  if (!S.pz.p) S.pets = [];
+  while (S.people.length < S.n) S.people.push(M.persona(S.people.length));
+  S.people.length = S.n;
+  if (!S.pal.length) S.pal = [...M.PROD[S.prod].pal];
+}
+function aplicarProducto(nombre) {
+  const t = M.PROD[nombre];
+  S.prod = nombre; S.fondo = t.f; S.cielo = t.c;
+  F.esc = t.lugar || M.FONDOS[t.f].lugar; F.acc = t.acc; S.pal = [...t.pal];
+  S.pz = {p: true, e: S.fam !== 'spot', v: !!t.veh}; S.done = {};
+  if (t.veh) F.vtipo = t.veh;
+  S.pets = nombre === 'Mascota' ? [M.mascota()] : [];
+  S.n = t.acc ? M.contarGente() : 1;
+  S.people = [];
+}
+
+/* ---------- la frase ---------- */
+const ficha = (k, txt, cls = '') => `<span role="button" tabindex="0" class="ficha ${cls}" data-k="${k}" aria-haspopup="dialog" aria-expanded="false">${esc(txt)}</span>`;
+const fraseAntes = {};
+function pintarFrase() {
+  const choque = M.choqueTexto(), gente = !!M.avisoGente();
+  let h = `Quiero ${ficha('fam', FAM_T[S.fam])} donde ${F.acc.trim() ? ficha('acc', F.acc.trim()) : ficha('acc', 'escribe qué pasa', 'vacia')}. `;
+  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', CIELO_T[S.cielo])}. ` : `Va sobre fondo blanco, sin escenario. `;
+  h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
+  if (S.fam !== 'spot') h += `La toma es ${ficha('toma', TOMAS[F.toma || ''][0])}. `;
+  if (S.pz.p) h += `Se siente ${ficha('emo', emoTxt())}. `;
+  h += F.texto ? `El texto va ${ficha('texto', TXT_T[F.texto], choque ? 'alerta' : '')} y la acción, ${ficha('libre', LIB_T[F.libre], choque ? 'alerta' : '')}. `
+               : `Va ${ficha('texto', 'sin espacio para texto')} y la acción, ${ficha('libre', LIB_T[F.libre])}. `;
+  h += `Formato ${ficha('fmt', M.FMTN[F.fmt].replace(/^(Banner|Horizontal|Cuadrado|Vertical|Historia)/, s => s.toLowerCase()))}.`;
+  $('#frase').innerHTML = h;
+  document.querySelectorAll('#frase .ficha').forEach(f => { const k = f.dataset.k, t = f.textContent; if (fraseAntes[k] != null && fraseAntes[k] !== t) { f.classList.add('cambio'); setTimeout(() => f.classList.remove('cambio'), 900); } fraseAntes[k] = t; });
+
+  const av = [];
+  const g = M.avisoGente();
+  if (g) av.push(`<div class="aviso"><span>${esc(g)}</span><button data-fix="gente">Usar ${M.contarGente()} ${M.contarGente() === 1 ? 'persona' : 'personas'}</button></div>`);
+  if (choque) av.push(`<div class="aviso"><span>El texto y la acción quedan del mismo lado. ChatGPT los va a montar uno encima del otro.</span><button data-fix="lado">Mover la acción</button></div>`);
+  if (!S.pz.p && !S.pz.v && S.fam !== 'spot' && !F.recurso) av.push(`<div class="aviso"><span>La escena no tiene personas ni vehículo: saldrá solo el lugar.</span><button data-fix="persona">Agregar una persona</button></div>`);
+  $('#avisos').innerHTML = av.join('');
+  document.querySelectorAll('#prods button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === S.prod));
+}
+
+/* ---------- el lienzo ---------- */
+const AR = {banner:[2,1],'16:9':[16,9],'1:1':[1,1],'4:5':[4,5],'9:16':[9,16]};
+const POS = {'en la mitad izquierda':27,'en el centro':50,'en la mitad derecha':73};
+const ZONA = {'mitad izquierda':'left:0;top:0;bottom:0;width:42%','mitad derecha':'right:0;top:0;bottom:0;width:42%','parte superior':'left:0;right:0;top:0;height:30%'};
+const glifoP = (c, k) => `<svg viewBox="0 0 20 40" style="height:${k*34}px"><circle cx="10" cy="7" r="5.2" fill="${c}"/><path d="M3 38V21c0-5 3-8 7-8s7 3 7 8v17" fill="#0332C6"/></svg>`;
+const glifoM = `<svg viewBox="0 0 30 22" style="height:18px"><path d="M4 20v-7c0-4 4-6 9-6h7l3-4 3 1-1 5c2 1 2 4 1 5v6M9 20v-4M21 20v-4" fill="none" stroke="#031163" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const glifoV = c => /moto/.test(F.vtipo)
+  ? `<svg viewBox="0 0 60 36"><circle cx="12" cy="26" r="8" fill="none" stroke="#031163" stroke-width="3"/><circle cx="48" cy="26" r="8" fill="none" stroke="#031163" stroke-width="3"/><path d="M12 26 24 14h14l10 12M30 14l-4-6h8" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  : `<svg viewBox="0 0 80 36"><path d="M4 26v-8l10-3 10-9h28l12 9 12 3v8z" fill="${c}" stroke="#031163" stroke-width="2" stroke-linejoin="round"/><path d="M27 9h22l8 7H21z" fill="#80ACFF"/><circle cx="20" cy="27" r="6.5" fill="#031163"/><circle cx="62" cy="27" r="6.5" fill="#031163"/><circle cx="20" cy="27" r="2.5" fill="#fff"/><circle cx="62" cy="27" r="2.5" fill="#fff"/></svg>`;
+const FAMSVG = {
+  spot:'<svg viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="#fff" stroke="#AEB5DD"/><circle cx="22" cy="10" r="4" fill="#0332C6"/><path d="M17 24v-6c0-3 2-4 5-4s5 1 5 4v6" fill="#28318C"/><ellipse cx="22" cy="25" rx="8" ry="1.6" fill="#80ACFF"/></svg>',
+  vineta:'<svg viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="#fff" stroke="#AEB5DD"/><path d="M9 12c-1-5 5-8 10-6 4-3 11-2 13 2 5 1 6 7 4 10 1 5-4 8-9 7-4 3-11 2-13-1-5 0-8-5-5-12z" fill="#80ACFF"/><path d="M8 20q14-6 28 0" fill="none" stroke="#28318C" stroke-width="2"/></svg>',
+  banner:'<svg viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="#80ACFF"/><path d="M1 20h42v5a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4z" fill="#28318C"/><rect x="28" y="9" width="8" height="11" fill="#F5F6DD"/><path d="m27 9 5-4 5 4" fill="#FF7768"/></svg>'
+};
+const pielHex = n => (M.PIEL.find(x => x[0] === n) || M.PIEL[1])[1];
+const pasajeros = () => S.pz.p ? S.people.filter(p => p.en === 'v').map(p => ({p, piel: pielHex(p.piel)})) : [];
+const figVeh = (tipo = F.vtipo, color = hexDe(F.vcolor), pas = pasajeros()) => Fig.vehiculo(tipo, color, pas);
+const fg = (f, alto) => `<span class="fg"${f.ir ? ` role="button" tabindex="0" data-ir="${f.ir}" aria-label="Editar ${esc(f.nom || '')}"` : ''} style="height:${alto}%;aspect-ratio:${f.ar}">${f.svg}</span>`;
+// Grupo de la acción a escala real: la pieza más alta ocupa todo el alto del grupo
+function grupo(lista) {
+  if (!lista.length) return {html: '', ancho: 0};
+  const max = Math.max(...lista.map(f => f.m));
+  const ancho = lista.reduce((t, f) => t + f.ar * f.m / max, 0) + .08 * (lista.length - 1);
+  const sep = (.08 / ancho * 100).toFixed(2);
+  return {html: lista.map((f, i) => fg(f, 100 * f.m / max).replace('style="', `style="margin-left:${i ? sep : 0}%;`)).join(''), ancho};
+}
+// Al elegir "Dentro del carro": hay carro, las personas van adentro y la frase habla de ir en el carro.
+function entrarCabina() {
+  S.pz.v = true; S.pz.p = true; S.pz.e = true;
+  if (/moto|grúa/.test(F.vtipo)) F.vtipo = 'SUV';
+  if (S.n < 2) S.n = 2;
+  S.pets = [];
+  S.people.forEach(p => { p.en = 'v'; });
+  if (!/viaj|manej|conduc|\ben (el|su) carro\b/.test(F.acc || '')) F.acc = 'dos amigos conversan mientras viajan en el carro';
+}
+function pintarLienzo() {
+  const [w, h] = AR[F.fmt];
+  const L = $('#lienzo');
+  L.style.aspectRatio = `${w}/${h}`;
+  L.style.maxWidth = h > w ? `calc(52vh * ${w / h})` : '';
+  let fondo = '';
+  if (S.fam === 'banner') fondo = `<div class="boceto-c">${FondosWire.svg(S.fondo)}</div>`;
+  if (S.fam === 'vineta') fondo = `<div class="mancha">${FondosWire.svg(S.fondo)}</div>`;
+  if (S.fam === 'spot') fondo = '<div class="piso-spot"></div>';
+  fondo = '<div class="reticula-bp"></div>' + fondo;
+  const zt = F.texto ? `<div class="zona-txt" style="${ZONA[F.texto]}"><b>Texto aquí</b><i></i><i></i><i></i></div>` : '';
+  const lista = [];
+  const cab = S.fondo === 'cabina' && S.fam !== 'spot';  // dentro del carro: las personas ya van en el boceto
+  if (S.pz.v && !cab) lista.push({...figVeh(), ir: 'veh', nom: F.vtipo});
+  if (S.pz.p && !cab) {
+    S.people.forEach((p, i) => { if (p.en !== 'v') lista.push({...Fig.persona(p, '', pielHex(p.piel)), ir: 'p' + i, nom: 'persona ' + (i + 1)}); });
+    S.pets.forEach((m, i) => lista.push({...Fig.mascota(m), ir: 'm' + i, nom: m.tipo}));
+  }
+  const g = grupo(lista);
+  // alto del grupo en % del lienzo, limitado para que quepa a lo ancho (máx. 86 %)
+  const tm = S.fam === 'spot' ? '' : (F.toma || '');
+  const TAM = {gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
+  let alto = TAM[tm] ? TAM[tm][0] : (S.fam === 'spot' ? 52 : 44);
+  const anchoPct = a => g.ancho * a * h / w;
+  if (!CORTA.test(tm) && anchoPct(alto) > 86) alto = 86 * w / (g.ancho * h);
+  const medio = anchoPct(alto) / 2;
+  const x = CORTA.test(tm) ? POS[F.libre] : Math.min(100 - medio - 4, Math.max(medio + 4, POS[F.libre]));
+  const abajo = TAM[tm] && TAM[tm][1] ? `bottom:${-(alto * TAM[tm][1]).toFixed(1)}%;` : '';
+  const acc = g.html ? `<div class="accion" style="left:${x}%;height:${alto}%;${abajo}">${g.html}</div>` : '';
+  L.innerHTML = fondo + zt + acc + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
+  L.setAttribute('aria-label', `Vista previa: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
+  if (typeof marcarSel === 'function' && selPz) requestAnimationFrame(marcarSel);
+  const fo = M.FONDOS[S.fondo];
+  $('#pie').textContent = S.fam === 'spot'
+    ? 'Ilustración suelta: personas u objetos sobre blanco, sin fondo.'
+    : `Boceto del lugar: ${fo.n.toLowerCase()}.${fo.ref ? ` En el prompt se adjunta ${fo.ref} del banco como referencia.` : ' No tiene pieza de referencia en el banco.'}`;
+}
+
+/* ---------- pasos para ChatGPT ---------- */
+let pasoVisto = null;
+function pintarPasos() {
+  const pasos = M.pasos();
+  const caja = $('#pasos');
+  if (!pasos.length) { caja.innerHTML = '<div class="paso"><p>Agrega personas, un fondo o un vehículo para armar el prompt.</p></div>'; return; }
+  const uno = pasos.length === 1;
+  caja.className = uno ? '' : 'pasos';
+  caja.innerHTML = (uno ? '' : `<p class="resumen">${esc(M.resumen())}</p>`) + pasos.map((p, i) => `
+    <div class="paso ${S.done[p.id] ? 'hecho' : ''}">
+      <h3>${uno ? '' : `<span class="n">${S.done[p.id] ? '✓' : i + 1}</span>`}${esc(uno ? 'Tu prompt está listo' : p.t)}</h3>
+      <p>${esc(p.d)}</p>
+      ${p.refs ? `<p><b>Adjunta del banco:</b></p><ul class="refs">${p.refs.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      <div class="fila">
+        <button class="btn prim ${uno ? 'copiar-grande' : ''}" data-copiar="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>${esc(p.btn)}</button>
+        ${p.alt ? `<button class="btn linea" data-alt="${i}">${esc(p.alt[0])}</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+async function copiar(texto, msj) {
+  try { await navigator.clipboard.writeText(texto); aviso(msj || 'Copiado'); }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = texto; t.style.position = 'fixed'; t.style.opacity = 0;
+    document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (x) {}
+    t.remove(); aviso(ok ? (msj || 'Copiado') : 'No se pudo copiar. Abre «Ver el prompt completo» y cópialo a mano.');
+  }
+}
+
+/* ---------- revisión ---------- */
+let revi = null; // {piezas, pieza, estado, probs:Set, nota}
+const zonaSoltar = (compacta) => `<label class="soltar${compacta ? ' compacta' : ''}" tabindex="0">
+    <input type="file" accept="image/*" id="revImg" class="solo-lector">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><path d="M12 2v7m-3-3 3 3 3-3"/></svg>
+    <b>${compacta ? '¿Ya tienes la imagen? Suéltala aquí para revisarla' : 'Suelta aquí la imagen que te dio ChatGPT'}</b>
+    <span>o haz clic para elegirla · también puedes pegarla con Ctrl+V</span>
+  </label>`;
+function pintarComparacion(r) {
+  const [w, h] = AR[F.fmt];
+  const res = r.analisis || [];
+  const ic = {ok: '✓', ojo: '!', info: 'i'};
+  return `<div class="comparar">
+      <div class="comp-marcos" style="--ar:${w}/${h}">
+        <figure><div class="lienzo comp-boceto" aria-hidden="true">${$('#lienzo').innerHTML}</div><figcaption>Tu boceto</figcaption></figure>
+        <figure class="comp-img${r.encima ? ' encima' : ''}"><img src="${r.foto}" alt="Imagen que entregó ChatGPT"><div class="lienzo comp-capa" aria-hidden="true">${$('#lienzo').innerHTML}</div><figcaption>La imagen</figcaption></figure>
+      </div>
+      <div class="comp-barra">
+        <button class="btn linea chico" data-encima aria-pressed="${!!r.encima}">${r.encima ? 'Quitar el boceto encima' : 'Poner el boceto encima'}</button>
+        <button class="btn suave chico" data-otraimg>Cambiar imagen</button>
+        <button class="btn linea chico" data-expandir aria-expanded="${!!r.ex}">Expandir el fondo</button>
+      </div>
+      ${r.ex ? panelExpandir(r.ex) : ''}
+      ${res.length ? `<ul class="chequeo">${res.map(x => `<li class="${x.t}"><i aria-hidden="true">${ic[x.t]}</i><div><b>${esc(x.tit)}</b><span>${x.txt}</span></div></li>`).join('')}</ul>` : '<p class="nota">Revisando la imagen…</p>'}
+    </div>`;
+}
+function pintarRevision() {
+  const caja = $('#revision');
+  if (!revi) { caja.innerHTML = `<div class="revi revi-suelta">${zonaSoltar(true)}</div>`; return; }
+  const r = revi;
+  let h = `<div class="revi"><h3>¿Cómo salió en ChatGPT?</h3>`;
+  h += r.foto ? pintarComparacion(r) : zonaSoltar(false);
+  if (r.piezas.length > 1) h += `<div class="chips">${r.piezas.map(p => `<button data-pieza="${esc(p)}" aria-pressed="${p === r.pieza}">${esc(p)}</button>`).join('')}</div>`;
+  if (r.estado === 'guardado') h += `<p class="nota" style="color:#031163">Guardado. ${F.learnOn ? 'Lo tendremos en cuenta en los próximos prompts.' : ''}</p>`;
+  else if (r.estado !== 'mal') h += `<div class="fila" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" data-rev="ok">Salió bien</button><button class="btn linea" data-rev="mal">Hay que corregir</button></div>`;
+  else {
+    h += `<p class="nota" style="color:#031163">Marca lo que falló. Te armo un prompt corto que corrige solo eso.</p>
+      <div class="chips">${M.PROB.map(p => `<button data-prob="${p[0]}" aria-pressed="${r.probs.has(p[0])}">${esc(p[1])}</button>`).join('')}</div>
+      <textarea id="revNota" placeholder="Otra cosa que corregir (opcional)">${esc(r.nota)}</textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" data-rev="corregir" ${r.probs.size || r.nota.trim() ? '' : 'disabled'}>Copiar corrección</button><button class="btn linea" data-rev="cancelar">Cancelar</button></div>`;
+  }
+  h += `<label><input type="checkbox" id="learnOn" ${F.learnOn ? 'checked' : ''}> Usar lo aprendido en los próximos prompts</label></div>`;
+  caja.innerHTML = h;
+  if (r.ex) dibujarEx();
+}
+
+/* ---------- imagen terminada: leer, revisar y guardar ---------- */
+const cargarImg = src => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
+function reducir(img, ancho, calidad) {
+  const c = document.createElement('canvas'), k = Math.min(1, ancho / img.naturalWidth);
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', calidad);
+}
+const RAZON = r => { const t = [[2,1,'2:1'],[16,9,'16:9'],[1,1,'1:1'],[4,5,'4:5'],[9,16,'9:16'],[3,2,'3:2'],[2,3,'2:3']].map(([a, b, n]) => [Math.abs(a / b - r), n]).sort((x, y) => x[0] - y[0])[0]; return t[0] < .04 ? t[1] : r.toFixed(2) + ':1'; };
+function analizar(img) {
+  const out = [];
+  // formato
+  const [w, h] = AR[F.fmt], pedido = w / h, real = img.naturalWidth / img.naturalHeight;
+  const dif = Math.abs(real - pedido) / pedido;
+  out.push(dif < .03 ? {t: 'ok', tit: 'Formato', txt: `Es ${RAZON(real)}, como pediste.`}
+    : {t: 'ojo', tit: 'Formato', txt: `La imagen es ${RAZON(real)} y pediste ${M.FMTN[F.fmt]}. Al recortarla se puede perder parte de la escena.`});
+  // muestreo
+  const W = 96, H = Math.max(8, Math.round(W / real));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  const pal = M.PAL.map(([n, hx]) => [n, hx, [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16))]);
+  const lum = new Float32Array(W * H);
+  let enPal = 0, contados = 0; const fuera = {};
+  for (let i = 0; i < W * H; i++) {
+    const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2];
+    lum[i] = .2126 * R + .7152 * G + .0722 * B;
+    if (R > 236 && G > 236 && B > 236) continue;           // blanco de fondo: no cuenta
+    contados++;
+    let mejor = 1e9;
+    for (const [, , [r2, g2, b2]] of pal) { const rm = (R + r2) / 2, dd = (2 + rm / 256) * (R - r2) ** 2 + 4 * (G - g2) ** 2 + (2 + (255 - rm) / 256) * (B - b2) ** 2; if (dd < mejor) mejor = dd; }
+    if (Math.sqrt(mejor) < 95) enPal++;
+    else { const k = [R, G, B].map(v => v >> 5).join(','); fuera[k] = (fuera[k] || 0) + 1; }
+  }
+  const pct = contados ? Math.round(enPal / contados * 100) : 100;
+  const top = Object.entries(fuera).sort((a, b) => b[1] - a[1]).slice(0, 4).filter(([, n]) => n / (contados || 1) > .015)
+    .map(([k]) => '#' + k.split(',').map(v => ((+v << 5) + 16).toString(16).padStart(2, '0')).join(''));
+  const muestras = top.map(c => `<i class="sw-mini" style="background:${c}" title="${c}"></i>`).join('');
+  out.push(pct >= 80 ? {t: 'ok', tit: 'Paleta', txt: `El ${pct} % del color está en la paleta SURA.`}
+    : {t: 'ojo', tit: 'Paleta', txt: `Solo el ${pct} % del color está en la paleta SURA.${top.length ? ` Colores que se salen: <span class="sws-mini">${muestras}</span>` : ''}`});
+  // detalle (bordes) por zona
+  const borde = new Float32Array(W * H);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; borde[i] = Math.abs(lum[i + 1] - lum[i - 1]) + Math.abs(lum[i + W] - lum[i - W]); }
+  const media = (x0, x1, y0, y1) => { let t = 0, n = 0; for (let y = Math.floor(y0 * H); y < Math.ceil(y1 * H); y++) for (let x = Math.floor(x0 * W); x < Math.ceil(x1 * W); x++) { t += borde[y * W + x] || 0; n++; } return t / (n || 1); };
+  const total = media(0, 1, 0, 1) || 1;
+  if (F.texto) {
+    const z = {'mitad izquierda': [0, .42, 0, 1], 'mitad derecha': [.58, 1, 0, 1], 'parte superior': [0, 1, 0, .3]}[F.texto];
+    const rel = media(...z) / total;
+    out.push(rel < .6 ? {t: 'ok', tit: 'Espacio para texto', txt: `La zona ${esc(TXT_T[F.texto])} quedó despejada.`}
+      : {t: 'ojo', tit: 'Espacio para texto', txt: `La zona ${esc(TXT_T[F.texto])} tiene bastante detalle. El texto puede quedar difícil de leer.`});
+  }
+  // dónde quedó la acción: centro de masa del detalle
+  let sx = 0, st = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = borde[y * W + x]; sx += v * x; st += v; }
+  const cx = st ? sx / st / W * 100 : 50, quiero = POS[F.libre];
+  const lado = v => v < 40 ? 'a la izquierda' : v > 60 ? 'a la derecha' : 'al centro';
+  out.push(Math.abs(cx - quiero) < 15 ? {t: 'ok', tit: 'Acción', txt: `Quedó ${lado(cx)}, donde la pediste.`}
+    : {t: 'ojo', tit: 'Acción', txt: `Pediste la acción ${lado(quiero)} y el peso de la imagen quedó ${lado(cx)}.`});
+  out.push({t: 'info', tit: 'Lo que no se puede medir', txt: 'Estilo, rostros, placas y número de personas: revísalos tú y márcalos abajo si algo falló.'});
+  return out;
+}
+async function recibirImagen(archivo) {
+  if (!archivo || !/^image\//.test(archivo.type)) return aviso('Ese archivo no es una imagen.');
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await cargarImg(url);
+    if (!revi) { const p = M.pasos().find(x => x.rev); revi = {piezas: p ? p.rev : ['escena'], pieza: p ? p.rev[p.rev.length - 1] : 'escena', estado: '', probs: new Set(), nota: ''}; }
+    revi.foto = reducir(img, 900, .85);
+    revi.grande = reducir(img, 1600, .92);
+    revi.analisis = analizar(img);
+    // miniatura para Mis ilustraciones
+    const lista = biblio(), nombre = M.nombreChat();
+    if (!lista.some(x => x.nombre === nombre)) guardarEnBiblio();
+    const l2 = biblio(), it = l2.find(x => x.nombre === nombre);
+    if (it) { it.foto = reducir(img, 240, .72); guardarLS(BIBLIO, l2); }
+    pintarRevision();
+    $('#revision').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    aviso('Imagen guardada en Mis ilustraciones');
+  } catch (e) { aviso('No se pudo leer la imagen.'); }
+  finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- prompt completo ---------- */
+function pintarPrompt() {
+  const caja = $('#prompt');
+  if (caja.hidden) return;
+  const pasos = M.pasos();
+  if (!pasos.length) { caja.innerHTML = ''; return; }
+  const i = pasos.findIndex(p => p.k) ;
+  const sel = Math.min(pasoVisto ?? i, pasos.length - 1);
+  const txt = M.promptDe(pasos[sel]);
+  const tabs = pasos.length > 1 ? `<div class="chips" style="padding:6px">${pasos.map((p, j) => `<button data-verpaso="${j}" aria-pressed="${j === sel}">${j + 1}</button>`).join('')}</div>` : '';
+  caja.innerHTML = tabs + M.grupos(txt).map(b => { const g = M.GRP[b.g] || {n: '', c: '#AEB5DD'}; return `<div class="bloque" style="--c:${g.c}"><b>${esc(g.n)}</b><pre>${esc(b.t)}</pre></div>`; }).join('');
+}
+
+/* ---------- afinar ---------- */
+const opt = (lista, val) => lista.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(cap(t))}</option>`; }).join('');
+const sel = (lbl, path, lista, val) => `<label class="campo">${lbl}<select data-path="${path}">${opt(lista, val)}</select></label>`;
+const txt = (lbl, path, val, ph = '') => `<label class="campo">${lbl}<input data-path="${path}" value="${esc(val)}" placeholder="${esc(ph)}"></label>`;
+let abiertos = new Set();
+const opcion = o => Array.isArray(o) ? o : [o, o];
+const seg = (lbl, path, lista, val) => `<div class="campo"><span class="lbl" aria-hidden="true">${lbl}</span><div class="seg" role="group" aria-label="${esc(lbl)}">${lista.map(o => { const [v, t] = opcion(o); return `<button type="button" data-path="${path}" data-v="${esc(v)}" aria-pressed="${v === val}">${esc(cap(t))}</button>`; }).join('')}</div></div>`;
+const chs = (lbl, path, lista, val) => `<div class="campo"><span class="lbl" aria-hidden="true">${lbl}</span><div class="chips" role="group" aria-label="${esc(lbl)}">${lista.map(o => { const [v, t] = opcion(o); return `<button type="button" data-path="${path}" data-v="${esc(v)}" aria-pressed="${v === val}">${esc(cap(t))}</button>`; }).join('')}</div></div>`;
+const PLACA = {co: ['KMP 482', 'Colombia, amarilla'], cl: ['HJKL·52', 'Chile, blanca']};
+function pintarAfinar() {
+  const det = (id, tit, res, cuerpo, mini = '') => `<details data-id="${id}" ${abiertos.has(id) ? 'open' : ''}><summary>${tit}<em>${mini}<span>${esc(res)}</span></em></summary><div class="cuerpo">${cuerpo}</div></details>`;
+  let h = '';
+  if (S.pz.p) {
+    const pers = S.people.map((p, i) => `<div class="tarjeta ficha-v" id="t-p${i}">
+      <div class="visor"><div class="vfig" aria-hidden="true">${Fig.persona(p, '', pielHex(p.piel)).svg}</div><span>P${i + 1}</span></div>
+      <div class="datos"><h3>Persona ${i + 1}<small>${esc(p.gen === 'no especificado' ? 'persona' : p.gen)}, ${esc(p.edad)}</small></h3>
+        ${seg('Género', `p.${i}.gen`, M.GEN, p.gen)}
+        ${seg('Edad', `p.${i}.edad`, M.EDAD, p.edad)}
+        <div class="campo"><span class="lbl">Piel</span><div class="piel">${M.PIEL.map(([n, c]) => `<button style="background:${c}" data-piel="${i}" data-v="${n}" aria-pressed="${p.piel === n}" title="${n}" aria-label="Piel ${n}"></button>`).join('')}</div></div>
+        ${seg('Complexión', `p.${i}.cuerpo`, M.CUERPO, p.cuerpo)}
+        ${chs('Cabello', `p.${i}.cab`, M.CAB, p.cab)}
+        ${chs('Emoción', `p.${i}.emo`, ['según la escena', ...M.EMO], p.emo)}
+        ${chs('Inclusión', `p.${i}.incl`, M.INCL, p.incl)}
+        ${S.pz.v ? seg('Dónde está', `p.${i}.en`, [['', 'Según la acción'], ['v', /moto/.test(F.vtipo) ? 'En la moto' : 'Dentro del vehículo'], ['fuera', 'Afuera']], p.en || '') : ''}
+        ${txt('Ropa (opcional)', `p.${i}.ropa`, p.ropa, 'chaqueta coral, gorra')}
+      </div></div>`).join('');
+    const pets = S.pets.map((m, i) => `<div class="tarjeta ficha-v" id="t-m${i}">
+      <div class="visor bajo"><div class="vfig" aria-hidden="true">${Fig.mascota(m).svg}</div><span>${esc(cap(m.tipo))}</span></div>
+      <div class="datos"><h3>Mascota ${i + 1}<button class="x" data-quitarpet="${i}" aria-label="Quitar mascota">×</button></h3>
+        ${seg('Animal', `m.${i}.tipo`, M.PTIPO, m.tipo)}
+        ${seg('Tamaño', `m.${i}.tam`, M.PTAM, m.tam)}
+        <div class="campo"><span class="lbl">Color</span><div class="piel">${M.PCOL.map(c => `<button style="background:${Fig.PCOL[c] || '#ccc'}" data-path="m.${i}.col" data-v="${esc(c)}" aria-pressed="${m.col === c}" title="${esc(c)}" aria-label="${esc(c)}"></button>`).join('')}</div></div>
+        ${chs('Dónde va', `m.${i}.donde`, M.PDONDE, m.donde)}
+      </div></div>`).join('');
+    const puntos = `<i aria-hidden="true" class="puntos">${S.people.map(p => `<b style="background:${pielHex(p.piel)}"></b>`).join('')}</i>`;
+    h += det('gente', 'Personas y mascotas', S.people.map(p => `${p.gen === 'no especificado' ? 'persona' : p.gen} ${p.edad}`).join(', '), pers + pets + `<div><button class="btn linea" data-addpet>+ Agregar mascota</button></div>`, puntos);
+  }
+  if (S.pz.v) {
+    const tipos = `<div class="campo"><span class="lbl">Tipo</span><div class="vtipos">${M.VTIPO.map(v => `<button type="button" data-path="F.vtipo" data-v="${esc(v)}" aria-pressed="${F.vtipo === v}"><span class="vt" aria-hidden="true">${figVeh(v, hexDe(F.vcolor), []).svg}</span>${esc(cap(v))}</button>`).join('')}</div></div>`;
+    const colores = `<div class="campo"><span class="lbl">Color</span><div class="piel">${M.VCOL.map(c => `<button style="background:${hexDe(c)}" data-path="F.vcolor" data-v="${esc(c)}" aria-pressed="${F.vcolor === c}" title="${esc(sinHex(c))}" aria-label="${esc(sinHex(c))}"></button>`).join('')}</div></div>`;
+    const placas = `<div class="campo"><span class="lbl">Placa</span><div class="placas">${Object.entries(PLACA).map(([k, [n, t]]) => `<button type="button" data-path="F.pais" data-v="${k}" aria-pressed="${F.pais === k}"><span class="placa ${k}">${n}${k === 'cl' ? '<small aria-hidden="true">CHILE</small>' : ''}</span>${t}</button>`).join('')}</div><p class="nota">El prompt inventa la placa con el formato del país. Nunca sale «ABC 123».</p></div>`;
+    h += det('veh', 'Vehículo', `${cap(F.vtipo)}, vista ${F.vvista}, placa de ${F.pais === 'co' ? 'Colombia' : 'Chile'}`, `
+      <div class="visor ancho" id="t-veh"><div class="vfig" aria-hidden="true">${figVeh().svg}</div><span>${esc(cap(F.vtipo))}</span></div>
+      ${tipos}${colores}${seg('Vista', 'F.vvista', M.VVISTA, F.vvista)}${chs('Estado', 'F.vestado', M.VEST, F.vestado)}${placas}`, `<i class="vmini" aria-hidden="true">${figVeh().svg}</i>`);
+  }
+  h += det('color', 'Colores', `${S.pal.length} colores`, `<p class="nota">La paleta real del banco. Lo ideal son 5 a 7, con azul dominante y uno o dos acentos cálidos.</p>
+    <div class="paleta">${M.PAL.map(([n, c]) => `<button class="sw" style="background:${c}" data-pal="${c}" aria-pressed="${S.pal.includes(c)}" title="${n} ${c}" aria-label="${n}"></button>`).join('')}</div>
+    <div><button class="btn linea" data-palreset>Volver a la paleta del producto</button></div>`, `<i aria-hidden="true" class="puntos cuad">${S.pal.slice(0, 8).map(c => `<b style="background:${c}"></b>`).join('')}</i>`);
+  h += det('acabado', 'Acabado y extras', (F.estilo === 'A' ? 'Limpio y vibrante' : 'Editorial con grano') + (F.recurso ? ', con recurso especial' : ''), `
+    <div class="acabados">${M.ESTILOS.map(([v, t]) => `<button type="button" data-path="F.estilo" data-v="${v}" aria-pressed="${F.estilo === v}"><i aria-hidden="true" class="muestra m-${v}"></i><b>${esc(t)}</b><span>${v === 'A' ? 'El principal del banco' : 'Solo cuando se pide'}</span></button>`).join('')}</div>
+    ${chs('Recurso especial', 'F.recurso', M.RECURSOS, F.recurso)}
+    <div class="rejilla">
+    ${S.pz.e ? txt('Lugar exacto', 'F.esc', F.esc, M.FONDOS[S.fondo].lugar) : ''}
+    ${S.pz.e ? txt('Un detalle especial', 'F.temporada', F.temporada, 'luces de Navidad, lluvia suave') : ''}
+    ${txt('Otros detalles', 'F.extra', F.extra, 'una maleta naranja')}
+    ${txt('Nombre del chat', 'F.nombre', F.nombre, M.nombreChat())}</div>`);
+  const modos = [['rapido', 'Una imagen con referencias del banco', 'Lo más rápido. Un solo mensaje y adjuntas 2 o 3 ilustraciones del banco.'],
+    ['uno', 'Una imagen, sin adjuntar nada', 'Un solo prompt largo con todas las reglas de estilo.'],
+    ['tres', 'Piezas por separado y luego unirlas', 'Personajes, fondo y vehículo aparte, y después la escena final con ediciones cortas.'],
+    ['pasos', 'Pieza por pieza, un prompt cada una', 'Más control, más pasos.']];
+  const nombreModo = modos.find(m => m[0] === S.modo)?.[1] || modos[0][1];
+  h += det('modo', 'Cómo trabajar con ChatGPT', nombreModo, `<div class="modos">${modos.map(m => `<button class="modo" data-modo="${m[0]}" aria-pressed="${S.modo === m[0]}"><div><b>${m[1]}</b><span>${m[2]}</span></div></button>`).join('')}</div>
+    ${S.modo === 'tres' ? seg('Cómo entrega las piezas', 'S.entrega', [['juntas', 'Todas en un mensaje'], ['galeria', 'Una por mensaje'], ['hoja', 'En una sola hoja']], S.entrega) : ''}
+    ${S.modo !== 'rapido' ? `<label class="campo" style="display:flex;gap:8px;align-items:center;color:inherit"><input type="checkbox" data-path="F.refs" ${F.refs ? 'checked' : ''} style="width:auto;min-height:0"> También adjunto ilustraciones del banco</label>` : ''}`);
+  $('#afinar').innerHTML = h;
+}
+
+/* ---------- popovers de la frase ---------- */
+const pop = $('#pop');
+let fichaAbierta = null;
+const op = (attr, val, act, tit, desc = '', ico = '') => `<button class="op" data-${attr}="${esc(val)}" aria-pressed="${act}">${ico}<div><b>${esc(tit)}</b>${desc ? `<span>${esc(desc)}</span>` : ''}</div></button>`;
+const ratio = (w, h) => { const k = 26 / Math.max(w, h); return `<svg viewBox="0 0 44 30"><rect x="${22 - w * k / 2}" y="${15 - h * k / 2}" width="${w * k}" height="${h * k}" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>`; };
+function contenidoPop(k) {
+  switch (k) {
+    case 'fam': return `<h4>Tipo de ilustración</h4><div class="ops">${Object.entries(M.FAMD).map(([v, [t, d]]) => op('set-fam', v, S.fam === v, t, d, FAMSVG[v])).join('')}</div>`;
+    case 'acc': {
+      const ideas = (S.pz.v ? M.ACC_V.map(a => a.replace('{v}', /moto/.test(F.vtipo) ? 'moto' : 'carro')) : M.ACC_N);
+      return `<h4>¿Qué pasa en la escena?</h4><textarea id="accTxt" placeholder="una pareja va de paseo en su carro">${esc(F.acc)}</textarea>
+        <h4>Ideas</h4><div class="ideas">${ideas.map(a => `<button data-idea="${esc(a)}">${esc(cap(a))}</button>`).join('')}</div>
+        <div class="pie-pop"><button class="btn prim" data-listo>Listo</button></div>`;
+    }
+    case 'fondo': return `<h4>¿Dónde pasa?</h4><div class="fondos">${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fondo === v}" title="${esc(f.d)}"><i class="ph">${FondosWire.svg(v)}</i><span>${esc(f.n)}</span></button>`).join('')}</div>`;
+    case 'cielo': return `<h4>Cielo</h4><div class="ops dos">${Object.entries(M.CIELO).map(([v, c]) => op('set-cielo', v, S.cielo === v, c.n)).join('')}</div>`;
+    case 'gente': return `<h4>Personas</h4><div class="conta"><button data-n="-1" aria-label="Una persona menos">−</button><b>${S.pz.p ? S.n : 0}</b><button data-n="1" aria-label="Una persona más">+</button><span class="nota">Exactamente las que aparecen. Ni una más.</span></div>
+      ${S.pz.p ? `<div class="fila-fig" aria-hidden="true">${grupo([...S.people.map(p => Fig.persona(p, '', pielHex(p.piel))), ...S.pets.map(m => Fig.mascota(m))]).html}</div>` : ''}
+      ${S.pz.p ? `<h4>Mascotas</h4><div class="chips">${M.PTIPO.map(t => `<button data-addpet="${t}">+ ${t}</button>`).join('')}${S.pets.length ? `<button data-quitarpets>Sin mascotas</button>` : ''}</div>` : ''}
+      <p class="nota">Edad, piel, cabello y ropa de cada uno están en «Afinar detalles».</p>`;
+    case 'veh': return `<h4>Vehículo</h4><div class="ops dos">${op('set-veh', '', !S.pz.v, 'Sin vehículo')}${M.VTIPO.map(v => op('set-veh', v, S.pz.v && F.vtipo === v, cap(v), '', figVeh(v, hexDe(F.vcolor), []).svg)).join('')}</div>
+      ${S.pz.v ? `<h4>Color</h4><div class="sws">${M.VCOL.map(c => `<button class="sw" style="background:${hexDe(c)}" data-set-vcolor="${esc(c)}" aria-pressed="${F.vcolor === c}" title="${esc(c)}" aria-label="${esc(sinHex(c))}"></button>`).join('')}</div>` : ''}`;
+    case 'emo': return `<h4>¿Qué se siente? Puedes elegir varias</h4><div class="chips">${M.EMO.map(e => `<button data-emo="${e}" aria-pressed="${S.emo.includes(e)}">${e}</button>`).join('')}</div>
+      <p class="nota">Las emociones difíciles se dibujan contenidas y con la ayuda en camino.</p>`;
+    case 'texto': return `<h4>Espacio para el texto</h4><div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
+    case 'toma': return `<h4>Toma</h4><div class="ops">${Object.entries(TOMAS).map(([v, [t, d]]) => op('set-toma', v, (F.toma || '') === v, cap(t), d, tomaIco(v))).join('')}</div><p class="nota">Qué tan cerca está la cámara de las personas.</p>`;
+    case 'libre': return `<h4>¿Dónde va la acción?</h4><div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
+    case 'fmt': return `<h4>Formato</h4><div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
+  }
+  return '';
+}
+function abrirPop(btn) {
+  cerrarPop();
+  fichaAbierta = btn.dataset.k;
+  btn.setAttribute('aria-expanded', 'true');
+  pop.innerHTML = contenidoPop(fichaAbierta);
+  pop.hidden = false;
+  colocarPop(btn);
+  (pop.querySelector('textarea') || pop.querySelector('[aria-pressed=true]') || pop.querySelector('button'))?.focus({preventScroll: true});
+}
+function colocarPop(btn) {
+  if (innerWidth <= 600) return;
+  const r = btn.getClientRects()[0] || btn.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.left = Math.max(12, Math.min(scrollX + r.left, scrollX + innerWidth - w - 12)) + 'px';
+  pop.style.top = (scrollY + r.bottom + 10) + 'px';
+}
+function refrescarPop() {
+  if (!fichaAbierta) return;
+  const b = document.querySelector(`.ficha[data-k="${fichaAbierta}"]`);
+  if (!b) return cerrarPop();
+  b.setAttribute('aria-expanded', 'true');
+  const foco = document.activeElement?.dataset; const clave = foco && Object.keys(foco)[0];
+  pop.innerHTML = contenidoPop(fichaAbierta);
+  colocarPop(b);
+  if (clave) pop.querySelector(`[data-${clave.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(foco[clave])}"]`)?.focus({preventScroll: true});
+}
+function cerrarPop(devolverFoco) {
+  if (pop.hidden) return;
+  pop.hidden = true;
+  const b = fichaAbierta && document.querySelector(`.ficha[data-k="${fichaAbierta}"]`);
+  b?.setAttribute('aria-expanded', 'false');
+  if (devolverFoco) b?.focus();
+  fichaAbierta = null;
+}
+
+/* ---------- panel lateral ---------- */
+const panel = $('#panel'), velo = $('#velo');
+function abrirPanel(html) { panel.innerHTML = html; panel.hidden = velo.hidden = false; panel.querySelector('button')?.focus(); }
+function cerrarPanel() { panel.hidden = velo.hidden = true; }
+const biblio = () => leerLS(BIBLIO, []);
+function panelBiblio() {
+  const lista = biblio(), log = M.LOG;
+  const ok = log.filter(x => x.estado === 'ok').length, mal = log.filter(x => x.estado === 'mal').length;
+  const cuenta = {}; log.filter(x => x.estado === 'mal').forEach(x => x.probs.forEach(p => cuenta[p] = (cuenta[p] || 0) + 1));
+  const top = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).slice(0, 5), max = top[0]?.[1] || 1;
+  abrirPanel(`<div class="cab"><div><h2>Mis ilustraciones</h2><p class="nota">Se guardan en este navegador cada vez que copias un prompt.</p></div><button class="x" data-cerrar aria-label="Cerrar">×</button></div>
+    ${lista.length ? lista.map(it => `<div class="item"><div class="mini${it.foto ? ' real' : ''}" style="${it.foto || it.img ? `background-image:url('${it.foto || it.img}')` : ''}"></div><div><b>${esc(it.nombre)}</b><span>${esc(it.fecha)} · ${esc(it.frase)}</span></div><div class="fila"><button class="btn linea" data-abrir="${it.id}">Abrir</button><button class="x" data-borrar="${it.id}" aria-label="Borrar ${esc(it.nombre)}">×</button></div></div>`).join('')
+      : `<div class="vacio">Todavía no hay ilustraciones. Arma una escena y copia el prompt: aparecerá aquí.</div>`}
+    <h2 style="font-size:22px;margin-top:36px">Qué tan bien salen</h2>
+    ${log.length ? `<p><span class="cifra">${Math.round(ok / (ok + mal || 1) * 100)}%</span> salieron bien (${ok} de ${ok + mal} revisiones).</p>
+      ${top.length ? `<p class="nota">Errores que más se repiten</p>${top.map(([p, n]) => `<div class="barra"><span>${esc(M.PROB.find(x => x[0] === p)[1])}</span><em>${n}</em><div style="grid-column:1/-1"><i style="width:${n / max * 100}%"></i></div></div>`).join('')}` : ''}
+      <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn linea" data-copiarapr>Copiar aprendizajes</button><button class="btn suave" data-borrarlog>Borrar revisiones</button></p>`
+    : `<div class="vacio">Cuando marques cómo salió una imagen, aquí verás qué errores se repiten. Esos errores se suman solos a los próximos prompts.</div>`}`);
+}
+function panelGpt() {
+  abrirPanel(`<div class="cab"><div><h2>Instrucciones para ChatGPT</h2><p class="nota">Se pegan una sola vez en tu proyecto de ChatGPT.</p></div><button class="x" data-cerrar aria-label="Cerrar">×</button></div>
+    <ol><li>En ChatGPT abre tu proyecto de ilustraciones SURA.</li><li>Entra a <b>Instrucciones</b> (o «Personalizar proyecto»), borra el texto anterior y pega este.</li><li>Sube también la guía v4, la Guía de fondos y el Manual de Ilustración SURA.</li><li>Vuelve a pegarlas si el compositor cambia.</li></ol>
+    <p><button class="btn prim" data-copiargpt>Copiar instrucciones</button></p><pre>${esc(M.GPT)}</pre>`);
+}
+function guardarEnBiblio() {
+  const lista = biblio(), nombre = M.nombreChat();
+  const fo = M.FONDOS[S.fondo];
+  const it = {id: Date.now().toString(36), nombre, fecha: new Date().toLocaleDateString('es-CO', {day: 'numeric', month: 'short'}), frase: `${S.prod}, ${S.fam !== 'spot' ? fo.n.toLowerCase() : 'sin fondo'}`, img: S.fam !== 'spot' ? fo.img || '' : '', estado: foto()};
+  const previo = lista.findIndex(x => x.nombre === nombre);
+  if (previo >= 0) lista.splice(previo, 1);
+  lista.unshift(it); guardarLS(BIBLIO, lista.slice(0, 60)); contarBiblio();
+}
+const contarBiblio = () => { $('#nBiblio').textContent = biblio().length || ''; };
+
+/* ---------- pintar todo ---------- */
+function pintar(conAfinar = true) {
+  pintarFrase(); pintarLienzo(); pintarPasos(); pintarRevision(); pintarPrompt();
+  if (conAfinar) pintarAfinar();
+  refrescarPop();
+  $('#bDeshacer').disabled = !hist.length;
+  guardarLS(BORRADOR, foto());
+}
+let tAviso;
+function aviso(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(() => el.classList.remove('ver'), 2400); }
+
+/* ---------- eventos ---------- */
+$('#prods').innerHTML = Object.keys(M.PROD).map(p => `<button data-p="${esc(p)}">${esc(p)}</button>`).join('');
+$('#prods').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cambio(() => aplicarProducto(b.dataset.p)); });
+$('#frase').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ficha')) { e.preventDefault(); e.target.click(); } });
+$('#frase').addEventListener('click', e => { const b = e.target.closest('.ficha'); if (!b) return; if (fichaAbierta === b.dataset.k) cerrarPop(); else abrirPop(b); });
+$('#avisos').addEventListener('click', e => {
+  const f = e.target.closest('[data-fix]')?.dataset.fix; if (!f) return;
+  cambio(() => {
+    if (f === 'gente') { S.n = M.contarGente(); S.pz.p = true; }
+    if (f === 'lado') F.libre = /izquierda/.test(F.texto) ? 'en la mitad derecha' : /derecha/.test(F.texto) ? 'en la mitad izquierda' : 'en el centro';
+    if (f === 'persona') { S.pz.p = true; S.n = Math.max(1, S.n); }
+  });
+});
+pop.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if ('listo' in d) return cerrarPop(true);
+  if (d.idea) { cambio(() => { F.acc = d.idea; const n = M.contarGente(); S.n = n; S.pz.p = true; }); return; }
+  if (d.setFam) return cambio(() => { S.fam = d.setFam; });
+  if (d.setFondo) return cambio(() => { const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); });
+  if (d.setCielo) return cambio(() => { S.cielo = d.setCielo; });
+  if (d.n) return cambio(() => { const n = (S.pz.p ? S.n : 0) + +d.n; if (n <= 0) { S.pz.p = false; S.n = 1; } else { S.pz.p = true; S.n = Math.min(8, n); } });
+  if (d.addpet) return cambio(() => { const m = M.mascota(); m.tipo = d.addpet; S.pets.push(m); });
+  if ('quitarpets' in d) return cambio(() => { S.pets = []; });
+  if ('setVeh' in d) return cambio(() => { if (!d.setVeh) S.pz.v = false; else { S.pz.v = true; F.vtipo = d.setVeh; } });
+  if (d.setVcolor) return cambio(() => { F.vcolor = d.setVcolor; });
+  if (d.emo) return cambio(() => { S.emo = S.emo.includes(d.emo) ? S.emo.filter(x => x !== d.emo) : [...S.emo, d.emo]; });
+  if ('setTexto' in d) return cambio(() => { F.texto = d.setTexto; });
+  if (d.setLibre) return cambio(() => { F.libre = d.setLibre; });
+  if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
+  if ('setToma' in d) return cambio(() => { F.toma = d.setToma; });
+});
+let tAcc;
+pop.addEventListener('input', e => {
+  if (e.target.id !== 'accTxt') return;
+  if (!tAcc) hist.push(foto());
+  clearTimeout(tAcc); tAcc = setTimeout(() => { tAcc = null; }, 800);
+  F.acc = e.target.value; pintarFrase(); pintarLienzo(); pintarPasos(); pintarPrompt(); guardarLS(BORRADOR, foto());
+  $('#bDeshacer').disabled = false;
+  document.querySelector('.ficha[data-k="acc"]')?.setAttribute('aria-expanded', 'true');
+});
+pop.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'accTxt' && !e.shiftKey) { e.preventDefault(); cerrarPop(true); } });
+document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.ficha') && !e.target.closest('#lienzo')) cerrarPop(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!pop.hidden) cerrarPop(true); else if (!panel.hidden) cerrarPanel(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); deshacer(); }
+});
+addEventListener('resize', () => { if (fichaAbierta) colocarPop(document.querySelector(`.ficha[data-k="${fichaAbierta}"]`)); });
+
+// Afinar: selects, inputs y botones
+const ponerRuta = (path, v) => {
+  const [a, i, k] = path.split('.');
+  if (a === 'p') S.people[+i][k] = v;
+  else if (a === 'm') S.pets[+i][k] = v;
+  else if (a === 'F') F[i] = v;
+  else if (a === 'S') S[i] = v;
+};
+$('#afinar').addEventListener('change', e => {
+  const p = e.target.dataset.path; if (!p) return;
+  const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') cambio(() => ponerRuta(p, v));
+});
+let tInp;
+$('#afinar').addEventListener('input', e => {
+  const p = e.target.dataset.path; if (!p || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
+  if (!tInp) hist.push(foto());
+  clearTimeout(tInp); tInp = setTimeout(() => { tInp = null; }, 800);
+  ponerRuta(p, e.target.value); pintar(false);
+});
+$('#afinar').addEventListener('toggle', e => { const id = e.target.dataset.id; if (id) e.target.open ? abiertos.add(id) : abiertos.delete(id); }, true);
+$('#afinar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.path && d.v !== undefined) return cambio(() => ponerRuta(d.path, d.v));
+  if (d.piel) cambio(() => { S.people[+d.piel].piel = d.v; });
+  if ('addpet' in d) cambio(() => S.pets.push(M.mascota()));
+  if (d.quitarpet) cambio(() => S.pets.splice(+d.quitarpet, 1));
+  if (d.pal) cambio(() => { S.pal = S.pal.includes(d.pal) ? S.pal.filter(c => c !== d.pal) : [...S.pal, d.pal]; if (!S.pal.length) S.pal = [d.pal]; });
+  if ('palreset' in d) cambio(() => { S.pal = [...M.PROD[S.prod].pal]; });
+  if (d.modo) cambio(() => { S.modo = d.modo; S.done = {}; pasoVisto = null; });
+});
+
+// Pasos y copia
+$('#pasos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const pasos = M.pasos();
+  if (b.dataset.alt) { const p = pasos[+b.dataset.alt]; return copiar(p.alt[1](), 'Nombre copiado'); }
+  const p = pasos[+b.dataset.copiar]; if (!p) return;
+  const texto = M.promptDe(p);
+  copiar(texto, pasos.length === 1 ? 'Prompt copiado. Pégalo en ChatGPT.' : `Paso ${+b.dataset.copiar + 1} copiado`);
+  S.done[p.id] = true;
+  if (p.rev) revi = {piezas: p.rev, pieza: p.rev[p.rev.length - 1], estado: '', probs: new Set(), nota: ''};
+  if (p.id === pasos.find(x => x.k)?.id || pasos.length === 1) guardarEnBiblio();
+  pintarPasos(); pintarRevision(); guardarLS(BORRADOR, foto());
+});
+$('#revision').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !revi) return; const d = b.dataset;
+  if ('encima' in d) revi.encima = !revi.encima;
+  if ('expandir' in d) { revi.ex = revi.ex ? null : {fmt: F.fmt, lado: F.texto === 'mitad izquierda' ? 'der' : F.texto === 'mitad derecha' ? 'izq' : 'centro', tam: 80, texto: true}; pintarRevision(); if (revi.ex) document.querySelector('.expandir')?.scrollIntoView({behavior: 'smooth', block: 'nearest'}); return; }
+  if (d.exfmt) { revi.ex.fmt = d.exfmt; pintarRevision(); return; }
+  if (d.exlado) { revi.ex.lado = d.exlado; pintarRevision(); return; }
+  if ('exbajar' in d) return bajarBase();
+  if ('excopiar' in d) return copiar(promptExpandir(), 'Prompt copiado. Pégalo en ChatGPT junto con la imagen base.');
+  if ('otraimg' in d) { revi.foto = null; revi.analisis = null; pintarRevision(); return $('#revImg')?.click(); }
+  if (d.pieza) { revi.pieza = d.pieza; revi.estado = ''; }
+  if (d.rev === 'ok') { M.registrar(revi.pieza, 'ok', [], ''); revi.estado = 'guardado'; aviso('Anotado: salió bien'); }
+  if (d.rev === 'mal') revi.estado = 'mal';
+  if (d.rev === 'cancelar') revi.estado = '';
+  if (d.prob) revi.probs.has(d.prob) ? revi.probs.delete(d.prob) : revi.probs.add(d.prob);
+  if (d.rev === 'corregir') {
+    const r = {pieza: revi.pieza, probs: [...revi.probs], nota: revi.nota.trim()};
+    copiar(M.correccion(r), 'Corrección copiada. Pégala en el mismo chat.');
+    M.registrar(r.pieza, 'mal', r.probs, r.nota); revi.estado = 'guardado';
+  }
+  pintarRevision();
+});
+$('#revision').addEventListener('change', e => {
+  if (e.target.id === 'revImg') recibirImagen(e.target.files[0]);
+  if (e.target.id === 'exTexto' && revi?.ex) revi.ex.texto = e.target.checked;
+  if (e.target.id === 'exRes') recortarResultado(e.target.files[0]);
+});
+$('#revision').addEventListener('input', e => { if (e.target.id === 'exTam' && revi?.ex) { revi.ex.tam = +e.target.value; $('#exTamV').textContent = e.target.value + ' %'; dibujarEx(); } });
+$('#revision').addEventListener('keydown', e => { const z = e.target.closest('.soltar'); if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); z.querySelector('input').click(); } });
+$('#revision').addEventListener('dragover', e => { const z = e.target.closest('.soltar'); if (z) { e.preventDefault(); z.classList.add('encima'); } });
+$('#revision').addEventListener('dragleave', e => { const z = e.target.closest('.soltar'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('encima'); });
+$('#revision').addEventListener('drop', e => { const z = e.target.closest('.soltar'); if (!z) return; e.preventDefault(); z.classList.remove('encima'); recibirImagen(e.dataTransfer.files[0]); });
+document.addEventListener('paste', e => { if (e.target.closest && e.target.closest('input,textarea')) return; const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (f) { e.preventDefault(); recibirImagen(f); } });
+$('#revision').addEventListener('input', e => { if (e.target.id === 'revNota') { revi.nota = e.target.value; const b = $('#revision [data-rev=corregir]'); if (b) b.disabled = !(revi.probs.size || revi.nota.trim()); } });
+$('#revision').addEventListener('change', e => { if (e.target.id === 'learnOn') { F.learnOn = e.target.checked; pintarPasos(); pintarPrompt(); guardarLS(BORRADOR, foto()); } });
+
+$('#bVer').addEventListener('click', () => { const c = $('#prompt'); c.hidden = !c.hidden; $('#bVer').setAttribute('aria-expanded', !c.hidden); $('#bVer').textContent = c.hidden ? 'Ver el prompt completo' : 'Ocultar el prompt'; pintarPrompt(); });
+$('#prompt').addEventListener('click', e => { const b = e.target.closest('[data-verpaso]'); if (b) { pasoVisto = +b.dataset.verpaso; pintarPrompt(); } });
+
+$('#bDeshacer').addEventListener('click', deshacer);
+$('#bSorpresa').addEventListener('click', () => cambio(() => {
+  const prods = Object.keys(M.PROD).filter(p => p !== S.prod && p !== 'Libre');
+  aplicarProducto(prods[Math.floor(Math.random() * prods.length)]);
+  M.RAND.escena(); M.RAND.fondo(); M.RAND.personas(); if (S.pz.v) M.RAND.vehiculo();
+  revi = null;
+}));
+$('#bBiblio').addEventListener('click', panelBiblio);
+$('#bGpt').addEventListener('click', panelGpt);
+$('#marca').addEventListener('click', e => { e.preventDefault(); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
+velo.addEventListener('click', cerrarPanel);
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('cerrar' in d) cerrarPanel();
+  if ('copiargpt' in d) copiar(M.GPT, 'Instrucciones copiadas');
+  if (d.abrir) { const it = biblio().find(x => x.id === d.abrir); if (it) { cambio(() => poner(it.estado)); revi = null; cerrarPanel(); aviso('Ilustración abierta'); } }
+  if (d.borrar) { guardarLS(BIBLIO, biblio().filter(x => x.id !== d.borrar)); contarBiblio(); panelBiblio(); }
+  if ('copiarapr' in d) copiar(M.aprendizajes() || 'Sin aprendizajes todavía.', 'Aprendizajes copiados');
+  if ('borrarlog' in d) { M.borrarLog(); panelBiblio(); aviso('Revisiones borradas'); }
+});
+
+/* ---------- arranque ---------- */
+const previo = leerLS(BORRADOR, null);
+if (previo) { try { poner(previo); } catch (e) { aplicarProducto('Seguro de carro'); } }
+else aplicarProducto('Seguro de carro');
+sincronizar(); contarBiblio(); pintar();
+/* ---------- expandir el fondo de una imagen ya hecha ---------- */
+const SALIDA = {banner: [1440, 720], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920]};
+const LADO_T = {izq: 'a la izquierda', centro: 'al centro', der: 'a la derecha'};
+let exImg = null, exSrc = '';
+async function imgGrande() { const src = revi?.grande || revi?.foto; if (src !== exSrc) { exImg = await cargarImg(src); exSrc = src; } return exImg; }
+function exGeo(ex, iw, ih) {
+  const [a, b] = AR[ex.fmt], r = a / b;
+  const [W, H] = r >= 1.2 ? [1536, 1024] : r <= .83 ? [1024, 1536] : [1024, 1024];
+  let bw = W, bh = W / r; if (bh > H) { bh = H; bw = H * r; }
+  const bx = (W - bw) / 2, by = (H - bh) / 2;
+  let h2 = bh * ex.tam / 100, w2 = h2 * iw / ih; if (w2 > bw) { w2 = bw; h2 = w2 * ih / iw; }
+  const x = ex.lado === 'izq' ? bx : ex.lado === 'der' ? bx + bw - w2 : bx + (bw - w2) / 2;
+  const y = by + (bh - h2) / 2;
+  return {W, H, bx, by, bw, bh, x, y, w: w2, h: h2};
+}
+function panelExpandir(ex) {
+  return `<div class="expandir">
+    <h4>Expandir el fondo</h4>
+    <p class="nota">Le agrego espacio vacío a tu imagen y te doy un prompt para que ChatGPT lo pinte siguiendo la misma escena.</p>
+    <div class="ex-fila"><span>Formato final</span><div class="seg" role="group" aria-label="Formato final">${Object.keys(AR).map(v => `<button data-exfmt="${v}" aria-pressed="${ex.fmt === v}">${esc(M.FMTN[v].replace(/ \d+×\d+/, ''))}</button>`).join('')}</div></div>
+    <div class="ex-fila"><span>Tu imagen va</span><div class="seg" role="group" aria-label="Dónde va tu imagen">${Object.entries(LADO_T).map(([v, t]) => `<button data-exlado="${v}" aria-pressed="${ex.lado === v}">${cap(t.replace(/^a la |^al /, ''))}</button>`).join('')}</div></div>
+    <div class="ex-fila"><label for="exTam">Tamaño de tu imagen</label><input type="range" id="exTam" min="40" max="100" step="5" value="${ex.tam}"><b id="exTamV">${ex.tam} %</b></div>
+    <label class="ex-check"><input type="checkbox" id="exTexto" ${ex.texto ? 'checked' : ''}> La zona nueva es para poner texto: que quede sencilla</label>
+    <canvas id="exCanvas" aria-label="Vista previa de la imagen expandida"></canvas>
+    <p class="nota">La zona rayada la pinta ChatGPT. El recuadro punteado es el recorte final.</p>
+    <ol class="ex-pasos">
+      <li><button class="btn prim chico" data-exbajar>Descargar imagen base</button></li>
+      <li><button class="btn linea chico" data-excopiar>Copiar prompt</button> y pégalo en ChatGPT con la imagen base.</li>
+      <li><label class="btn suave chico ex-subir">Subir el resultado y recortarlo<input type="file" id="exRes" accept="image/*" hidden></label></li>
+    </ol>
+  </div>`;
+}
+async function dibujarEx() {
+  const cv = $('#exCanvas'); if (!cv || !revi?.ex) return;
+  const img = await imgGrande(), g = exGeo(revi.ex, img.naturalWidth, img.naturalHeight);
+  const k = Math.min(520 / g.W, 360 / g.H);
+  cv.width = Math.round(g.W * k); cv.height = Math.round(g.H * k);
+  const c = cv.getContext('2d');
+  c.fillStyle = '#E8ECF8'; c.fillRect(0, 0, cv.width, cv.height);
+  c.save(); c.strokeStyle = 'rgba(3,50,198,.25)'; c.lineWidth = 1;
+  for (let i = -cv.height; i < cv.width; i += 8) { c.beginPath(); c.moveTo(i, cv.height); c.lineTo(i + cv.height, 0); c.stroke(); }
+  c.restore();
+  c.drawImage(img, g.x * k, g.y * k, g.w * k, g.h * k);
+  c.setLineDash([6, 4]); c.strokeStyle = '#0332C6'; c.lineWidth = 2;
+  c.strokeRect(g.bx * k + 1, g.by * k + 1, g.bw * k - 2, g.bh * k - 2);
+}
+async function lienzoBase() {
+  const img = await imgGrande(), g = exGeo(revi.ex, img.naturalWidth, img.naturalHeight);
+  const c = document.createElement('canvas'); c.width = g.W; c.height = g.H;
+  const x = c.getContext('2d'); x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, g.W, g.H);
+  x.drawImage(img, g.x, g.y, g.w, g.h);
+  return {c, g};
+}
+function bajar(url, nombre) { const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); }
+async function bajarBase() { const {c} = await lienzoBase(); bajar(c.toDataURL('image/png'), `sura-base-expandir-${revi.ex.fmt.replace(':', 'x')}.png`); aviso('Imagen base descargada'); }
+function promptExpandir() {
+  const ex = revi.ex, img = exImg; if (!img) return '';
+  const g = exGeo(ex, img.naturalWidth, img.naturalHeight), m = 2;
+  const lados = [g.x > m && 'a la izquierda', g.x + g.w < g.W - m && 'a la derecha', g.y > m && 'arriba', g.y + g.h < g.H - m && 'abajo'].filter(Boolean);
+  const listaLados = lados.length > 1 ? lados.slice(0, -1).join(', ') + ' y ' + lados[lados.length - 1] : lados[0] || 'alrededor';
+  const ladoTexto = ex.lado === 'der' ? 'la izquierda' : ex.lado === 'izq' ? 'la derecha' : 'arriba';
+  return [
+    'EXPANDIR FONDO · EDITA LA IMAGEN ADJUNTA (no generes una escena nueva).',
+    `La imagen adjunta tiene la ilustración original y zonas blancas lisas ${listaLados}. Pinta SOLO esas zonas blancas continuando la misma escena hacia afuera: mismo estilo del banco SURA, mismo trazo fino azul marino, misma paleta, misma luz y misma perspectiva, sin costuras ni cambios de color en la unión. Lo que ya está dibujado no cambia: ni personas, ni caras, ni colores, ni encuadre, ni posición.`,
+    ex.texto ? `La zona nueva de ${ladoTexto} es para poner texto encima: llénala con fondo continuo y sencillo (la continuación del cielo, la pared, la tapicería o el paisaje lejano, con muy poco detalle), sin personas, objetos nuevos, texto ni logos.` : '',
+    `Entrega una sola imagen del mismo tamaño y proporción que la adjunta (${g.W}×${g.H}), sin bordes blancos.`
+  ].filter(Boolean).join('\n\n');
+}
+async function recortarResultado(archivo) {
+  if (!archivo || !/^image\//.test(archivo.type) || !revi?.ex) return aviso('Ese archivo no es una imagen.');
+  const url = URL.createObjectURL(archivo);
+  try {
+    const res = await cargarImg(url), base = await imgGrande(), g = exGeo(revi.ex, base.naturalWidth, base.naturalHeight);
+    const kx = res.naturalWidth / g.W, ky = res.naturalHeight / g.H;
+    const [ow, oh] = SALIDA[revi.ex.fmt];
+    const c = document.createElement('canvas'); c.width = ow; c.height = oh;
+    c.getContext('2d').drawImage(res, g.bx * kx, g.by * ky, g.bw * kx, g.bh * ky, 0, 0, ow, oh);
+    bajar(c.toDataURL('image/png'), `sura-${revi.ex.fmt.replace(':', 'x')}-${ow}x${oh}.png`);
+    aviso(`Listo: ${ow}×${oh} descargada`);
+  } catch (e) { aviso('No se pudo leer la imagen.'); }
+  finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- toma y espacio para texto: se agregan al prompt que arma el motor ---------- */
+function tomaIco(v) {
+  const k = {'': 0, gpg: 1, pg: 2, pa: 3, pm: 4, pp: 5, pd: 6}[v];
+  const alto = [0, 8, 16, 22, 28, 40, 40][k], y = 26 - alto;
+  return `<svg viewBox="0 0 44 30" aria-hidden="true"><rect x="2" y="2" width="40" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>${k ? `<circle cx="22" cy="${y + alto * .12}" r="${alto * .12}" fill="currentColor"/><path d="M${22 - alto * .16} 28 V${y + alto * .3} H${22 + alto * .16} V28" fill="currentColor"/>` : '<path d="M15 15 h14 M22 8 v14" stroke="currentColor" stroke-width="1.6"/>'}</svg>`;
+}
+function ajustarPrompt(p, t) {
+  if (typeof t !== 'string' || !p) return t;
+  const id = p.id || '', final = id === 'r' || id === 'u';
+  const tm = S.fam === 'spot' ? '' : (F.toma || '');
+  const toma = tm && S.fondo !== 'cabina' ? `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}` : '';
+  const zona = F.texto && S.fam !== 'spot' ? `ESPACIO PARA TEXTO (obligatorio; revísalo antes de entregar): ${ZONA_TXT[F.texto]} queda como fondo continuo y sencillo (cielo, pared o paisaje lejano con muy poco detalle), sin personas, cabezas, manos, vehículos ni objetos. Toda la acción cabe en el resto del cuadro. Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona.` : '';
+  if (toma && CORTA.test(tm)) t = t.replace(/; nada cortado por el borde/g, '').replace(/, sin cortes:/g, ':').replace(/ nada cortado por el borde\./g, '');
+  const extra = [toma, zona].filter(Boolean).join('\n\n');
+  if (!extra) return t;
+  if (final) return /\nCOMPOSICIÓN/.test(t) ? t.replace(/\nCOMPOSICIÓN/, '\n' + extra + '\n\nCOMPOSICIÓN') : t + '\n\n' + extra;
+  if (id === 'f1' && toma) return t + '\n' + toma;
+  if ((id === 'e' || id === 'f0') && zona) return t + '\n' + zona;
+  return t;
+}
+{ const base = M.promptDe; M.promptDe = p => ajustarPrompt(p, base(p)); pintar(); }
+
+/* ---------- la vista previa reacciona al clic ---------- */
+function saltar(el) { el.classList.remove('salta'); void el.offsetWidth; el.classList.add('salta'); }
+function irA(dest) {
+  const sec = dest === 'veh' ? 'veh' : 'gente';
+  abiertos.add(sec); pintarAfinar();
+  const t = document.getElementById('t-' + dest);
+  if (!t) return;
+  t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+  t.classList.remove('destello'); void t.offsetWidth; t.classList.add('destello');
+}
+var selPz = null; // pieza seleccionada en la vista previa: 'veh', 'p0', 'm1'…
+const nombrePieza = ir => ir === 'veh' ? (F.vtipo === 'SUV' ? 'el SUV' : 'el vehículo') : ir[0] === 'p' ? `la persona ${+ir.slice(1) + 1}` : `${/a$/.test(S.pets[+ir.slice(1)]?.tipo || '') ? 'la' : 'el'} ${S.pets[+ir.slice(1)]?.tipo || 'mascota'}`;
+function marcarSel() {
+  const L = $('#lienzo');
+  L.querySelector('.herr')?.remove();
+  L.querySelectorAll('.fg.selPz').forEach(f => f.classList.remove('selPz'));
+  const f = selPz && L.querySelector(`.fg[data-ir="${selPz}"]`);
+  if (!f) { selPz = null; return; }
+  f.classList.add('selPz');
+  const rl = L.getBoundingClientRect(), rf = f.getBoundingClientRect();
+  const x = Math.min(rl.width - 90, Math.max(90, rf.left - rl.left + rf.width / 2));
+  const arriba = rf.top - rl.top > 52;
+  L.insertAdjacentHTML('beforeend', `<div class="herr${arriba ? '' : ' abajo'}" role="toolbar" aria-label="Acciones para ${esc(nombrePieza(selPz))}" style="left:${x}px;top:${arriba ? rf.top - rl.top - 10 : rf.bottom - rl.top + 10}px">
+    <button data-herr="editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Editar</button>
+    <button data-herr="quitar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Quitar</button></div>`);
+}
+function quitarPieza(ir) {
+  const nom = nombrePieza(ir);
+  cambio(() => {
+    if (ir === 'veh') { S.pz.v = false; S.people.forEach(p => { if (p.en === 'v') p.en = ''; }); }
+    else if (ir[0] === 'p') { S.people.splice(+ir.slice(1), 1); S.n = S.people.length; if (!S.n) { S.pz.p = false; S.n = 1; } }
+    else S.pets.splice(+ir.slice(1), 1);
+  });
+  selPz = null; marcarSel();
+  const menciona = ir === 'veh' ? /carro|auto|moto|veh[ií]culo|camioneta|van|suv|gr[uú]a/i.test(F.acc) : false;
+  aviso(menciona ? `Quitaste ${nom}. La frase todavía lo menciona: cámbiala si hace falta.` : `Quitaste ${nom}. Puedes deshacerlo.`);
+}
+function tocarLienzo(e) {
+  const h = e.target.closest('[data-herr]');
+  if (h) { e.stopPropagation(); const ir = selPz; if (h.dataset.herr === 'quitar') quitarPieza(ir); else { selPz = null; marcarSel(); irA(ir); } return; }
+  const f = e.target.closest('.fg[data-ir]');
+  if (f) { saltar(f); selPz = selPz === f.dataset.ir ? null : f.dataset.ir; marcarSel(); return; }
+  if (selPz) { selPz = null; marcarSel(); return; }
+  const z = e.target.closest('.zona-txt');
+  const k = z ? 'texto' : (S.fam === 'spot' ? 'fam' : 'fondo');
+  saltar($('#lienzo'));
+  const b = document.querySelector(`.ficha[data-k="${k}"]`);
+  if (b) { b.scrollIntoView({block: 'nearest'}); abrirPop(b); }
+}
+document.addEventListener('keydown', e => {
+  if (!selPz || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitarPieza(selPz); }
+  if (e.key === 'Escape') { selPz = null; marcarSel(); }
+});
+$('#lienzo').addEventListener('click', tocarLienzo);
+$('#lienzo').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.fg[data-ir]')) { e.preventDefault(); tocarLienzo(e); } });
+
+}
