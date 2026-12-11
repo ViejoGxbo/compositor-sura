@@ -126,7 +126,70 @@ const D = {
   }
 };
 
-function svg(tipo) {
+// Carro de frente: se dibuja a la medida del formato para que nunca quede cortado.
+function frente(o = {}) {
+  const n = Math.max(1, Math.min(6, o.n || 2)), ar = o.ar || 2;
+  const W = r(Math.max(64, 100 * ar)), cx = W / 2, cw = Math.min(W * .86, 120);
+  const hz = 58, x0 = cx - cw / 2, x1 = cx + cw / 2;
+  const yb0 = 62 + 31;  // base de las llantas
+  let s = `<path class="hz" d="M0 ${hz} H${r(x0 - 12)} M${r(x1 + 12)} ${hz} H${W}"/>`;
+  // carretera: solo se ve debajo y a los lados del carro
+  s += `<path d="M${r(cx - cw * .62)} 100 L${r(cx - cw * .55)} ${yb0} M${r(cx + cw * .62)} 100 L${r(cx + cw * .55)} ${yb0}"/><path class="guia" d="M${cx} 100 V${yb0}"/>`;
+  // nubes
+  s += `<path class="fino" d="M${r(W * .08)} 18 q4 -6 9 -2 q5 -5 9 1 q4 0 3 4 H${r(W * .08)} Z M${r(W * .7)} 12 q4 -6 9 -2 q5 -5 9 1 q4 0 3 4 H${r(W * .7)} Z"/>`;
+  // carrocería: techo, parabrisas, capó, defensa
+  const wt = cw * .58, wb = cw * .8, yt = 40, yb = 62;
+  s += `<path d="M${r(cx - wt / 2 - 3)} ${yt - 2} Q${cx} ${yt - 6} ${r(cx + wt / 2 + 3)} ${yt - 2} L${r(cx + wb / 2 + 4)} ${yb} H${r(cx - wb / 2 - 4)} Z"/>`;
+  s += `<path class="fino" d="M${r(cx - wt / 2)} ${yt} H${r(cx + wt / 2)} L${r(cx + wb / 2)} ${yb - 1} H${r(cx - wb / 2)} Z"/>`;
+  s += `<rect x="${r(x0)}" y="${yb}" width="${r(cw)}" height="24" rx="5"/>`;
+  s += `<ellipse cx="${r(x0 + cw * .16)}" cy="${yb + 9}" rx="${r(cw * .09)}" ry="4"/><ellipse cx="${r(x1 - cw * .16)}" cy="${yb + 9}" rx="${r(cw * .09)}" ry="4"/>`;
+  s += `<rect class="fino" x="${r(cx - 9)}" y="${yb + 15}" width="18" height="6" rx="1"/>`;
+  s += `<path d="M${r(x0 + 4)} ${yb + 24} V${yb + 31} H${r(x0 + 14)} V${yb + 24} M${r(x1 - 4)} ${yb + 24} V${yb + 31} H${r(x1 - 14)} V${yb + 24}"/>`;
+  // espejos
+  s += `<path d="M${r(cx - wb / 2 - 4)} ${yb - 6} h-7 v5 h7 M${r(cx + wb / 2 + 4)} ${yb - 6} h7 v5 h-7"/>`;
+  // maletas en el techo
+  if (o.maletas) s += `<path d="M${r(cx - wt / 2)} ${yt - 5} L${r(cx - wt / 2 + 4)} ${yt - 24} H${r(cx + wt / 2 - 4)} L${r(cx + wt / 2)} ${yt - 5}"/><rect class="fino" x="${r(cx - wt * .4)}" y="${yt - 16}" width="${r(wt * .45)}" height="10" rx="1"/><rect class="fino" x="${r(cx + wt * .08)}" y="${yt - 20}" width="${r(wt * .3)}" height="14" rx="2"/>`;
+  // personas vistas por el parabrisas
+  const paso = wb * .86 / n, rr = Math.min(5.5, paso * .3);
+  for (let i = 0; i < n; i++) {
+    const hx = r(cx - wb * .43 + paso * (i + .5)), atras = n > 2 && i > 0 && i < n - 1, hy = r(yb - 9 - (atras ? 3 : 0));
+    s += `<circle cx="${hx}" cy="${hy}" r="${r(rr * (atras ? .85 : 1))}"/><path class="fino" d="M${r(hx - rr * 1.6)} ${yb - 1} Q${hx} ${r(hy + rr * 1.3)} ${r(hx + rr * 1.6)} ${yb - 1}"/>`;
+  }
+  return {vb: W, s};
+}
+
+// Parabrisas de cerca: el vidrio llena el cuadro y se ven las personas adentro.
+function parabrisas(o = {}) {
+  const n = Math.max(1, Math.min(4, o.n || 2)), ar = o.ar || 2;
+  const W = r(Math.max(64, 100 * ar)), cx = W / 2, cw = Math.min(W * .9, 170);
+  const x0 = cx - cw / 2, x1 = cx + cw / 2, yt = 42, yb = 88;
+  let s = '';
+  // árboles detrás, a los lados
+  s += arbol(r(W * .06), 80, 14, 9) + arbol(r(W * .94), 78, 16, 10);
+  // techo y parabrisas
+  s += `<path d="M${r(x0 + cw * .14)} ${yt} Q${cx} ${yt - 5} ${r(x1 - cw * .14)} ${yt} L${r(x1 - 2)} ${yb} H${r(x0 + 2)} Z"/>`;
+  s += `<path class="fino" d="M${r(x0 + cw * .17)} ${yt + 4} H${r(x1 - cw * .17)} L${r(x1 - 7)} ${yb - 2} H${r(x0 + 7)} Z"/>`;
+  // capó cortado abajo y espejos
+  s += `<path d="M0 100 L${r(x0 - 4)} ${yb + 2} H${r(x1 + 4)} L${W} 100"/>`;
+  s += `<rect x="${r(x0 - 14)}" y="${yb - 14}" width="12" height="10" rx="2"/><rect x="${r(x1 + 2)}" y="${yb - 14}" width="12" height="10" rx="2"/>`;
+  // retrovisor
+  s += `<path d="M${cx} ${yt + 4} v4"/><rect x="${r(cx - 10)}" y="${yt + 8}" width="20" height="6" rx="2"/>`;
+  // personas: a los lados del vidrio, de la cintura para arriba
+  const pos = n === 1 ? [.72] : n === 2 ? [.27, .73] : n === 3 ? [.24, .5, .76] : [.2, .4, .6, .8];
+  pos.forEach((p, i) => {
+    const hx = r(x0 + cw * p), atras = n > 2 && i > 0 && i < n - 1, rr = atras ? 5 : 7, hy = r(atras ? 62 : 64);
+    s += `<circle cx="${hx}" cy="${hy}" r="${rr}"/>`;
+    if (!atras) s += `<path d="M${r(hx - 13)} ${yb - 2} Q${r(hx - 12)} ${r(hy + 10)} ${hx} ${r(hy + 10)} Q${r(hx + 12)} ${r(hy + 10)} ${r(hx + 13)} ${yb - 2}"/><path class="fino" d="M${r(hx - 9)} ${r(hy + 9)} L${r(hx + 6)} ${yb - 2}"/>`;
+  });
+  // volante del conductor (lado derecho, como en la referencia)
+  const vx = r(x0 + cw * pos[pos.length - 1]);
+  s += `<path d="M${r(vx - 12)} ${yb - 2} Q${vx} ${yb - 10} ${r(vx + 12)} ${yb - 2}"/>`;
+  return {vb: W, s};
+}
+
+function svg(tipo, o) {
+  if (tipo === 'parabrisas') { const f = parabrisas(o); return `<svg class="boceto" viewBox="0 0 ${f.vb} 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${f.s}</svg>`; }
+  if (tipo === 'frente') { const f = frente(o); return `<svg class="boceto" viewBox="0 0 ${f.vb} 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${f.s}</svg>`; }
   const f = D[tipo] || D.calle;
   return `<svg class="boceto" viewBox="0 0 200 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${f()}</svg>`;
 }

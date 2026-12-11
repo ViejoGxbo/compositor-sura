@@ -8,7 +8,7 @@ const leerLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d
 const BORRADOR = 'sura-v2-borrador', BIBLIO = 'sura-v2-biblioteca';
 
 /* ---------- textos de la frase ---------- */
-const FONDO_ART = {calle:'una calle de barrio',avenida:'una avenida urbana',aerea:'una ciudad vista desde arriba',rural:'una carretera rural',playa:'la playa',atardecer:'la naturaleza al atardecer',contrapicado:'unas fachadas vistas desde abajo',marco:'una vista desde un balcón',interior:'un interior',cabina:'el interior de un carro, visto desde el asiento de atrás'};
+const FONDO_ART = {calle:'una calle de barrio',avenida:'una avenida urbana',aerea:'una ciudad vista desde arriba',rural:'una carretera rural',playa:'la playa',atardecer:'la naturaleza al atardecer',contrapicado:'unas fachadas vistas desde abajo',marco:'una vista desde un balcón',interior:'un interior',cabina:'el interior de un carro, visto desde el asiento de atrás',frente:'una carretera, con el carro de frente',parabrisas:'un carro visto de frente y de cerca'};
 const CIELO_T = {dia:'de día',atardecer:'al atardecer',blanco:'con el cielo fundido a blanco',noche:'de noche'};
 const FAM_T = {spot:'una ilustración suelta',vineta:'una escena en viñeta',banner:'un banner completo'};
 const TXT_T = {'':'sin texto','mitad izquierda':'a la izquierda','parte superior':'arriba','mitad derecha':'a la derecha'};
@@ -120,19 +120,29 @@ function entrarCabina() {
   S.people.forEach(p => { p.en = 'v'; });
   if (!/viaj|manej|conduc|\ben (el|su) carro\b/.test(F.acc || '')) F.acc = 'dos amigos conversan mientras viajan en el carro';
 }
+// Al elegir "Carro de frente": hay carro visto de frente y las personas van adentro.
+function entrarFrente() {
+  S.pz.v = true; S.pz.p = true; S.pz.e = true;
+  if (/moto|grúa/.test(F.vtipo)) F.vtipo = 'SUV';
+  F.vvista = 'frontal';
+  S.people.forEach(p => { p.en = 'v'; });
+  S.pets.forEach(m => { m.donde = 'sentado con arnés'; });
+  if (!/viaj|manej|conduc|paseo|cant|\ben (el|su) carro\b/.test(F.acc || '')) F.acc = S.fondo === 'parabrisas' ? (S.n === 1 ? 'una persona canta mientras maneja su carro' : 'dos amigos cantan felices mientras viajan en el carro') : (S.n >= 3 ? 'una familia sale de paseo en su carro' : S.n === 2 ? 'una pareja sale de paseo en su carro' : 'una persona sale de paseo en su carro');
+}
 function pintarLienzo() {
   const [w, h] = AR[F.fmt];
   const L = $('#lienzo');
   L.style.aspectRatio = `${w}/${h}`;
   L.style.maxWidth = h > w ? `calc(52vh * ${w / h})` : '';
   let fondo = '';
-  if (S.fam === 'banner') fondo = `<div class="boceto-c">${FondosWire.svg(S.fondo)}</div>`;
-  if (S.fam === 'vineta') fondo = `<div class="mancha">${FondosWire.svg(S.fondo)}</div>`;
+  const opBoceto = {n: (S.pz.p ? S.n : 0) + S.pets.length, ar: w / h, maletas: /maletas/.test(F.vestado || '')};
+  if (S.fam === 'banner') fondo = `<div class="boceto-c">${FondosWire.svg(S.fondo, opBoceto)}</div>`;
+  if (S.fam === 'vineta') fondo = `<div class="mancha">${FondosWire.svg(S.fondo, opBoceto)}</div>`;
   if (S.fam === 'spot') fondo = '<div class="piso-spot"></div>';
   fondo = '<div class="reticula-bp"></div>' + fondo;
   const zt = F.texto ? `<div class="zona-txt" style="${ZONA[F.texto]}"><b>Texto aquí</b><i></i><i></i><i></i></div>` : '';
   const lista = [];
-  const cab = S.fondo === 'cabina' && S.fam !== 'spot';  // dentro del carro: las personas ya van en el boceto
+  const cab = /^(cabina|frente|parabrisas)$/.test(S.fondo) && S.fam !== 'spot';  // dentro del carro: las personas ya van en el boceto
   if (S.pz.v && !cab) lista.push({...figVeh(), ir: 'veh', nom: F.vtipo});
   if (S.pz.p && !cab) {
     S.people.forEach((p, i) => { if (p.en !== 'v') lista.push({...Fig.persona(p, '', pielHex(p.piel)), ir: 'p' + i, nom: 'persona ' + (i + 1)}); });
@@ -525,7 +535,7 @@ pop.addEventListener('click', e => {
   if (d.idea) { cambio(() => { F.acc = d.idea; const n = M.contarGente(); S.n = n; S.pz.p = true; }); return; }
   if (d.setFam) return cambio(() => { S.fam = d.setFam; });
   if ('setBlanco' in d) return cambio(() => { if (S.fam !== 'spot') F.famAntes = S.fam; S.fam = 'spot'; });
-  if (d.setFondo) return cambio(() => { if (S.fam === 'spot') S.fam = F.famAntes && F.famAntes !== 'spot' ? F.famAntes : 'banner'; const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); });
+  if (d.setFondo) return cambio(() => { if (S.fam === 'spot') S.fam = F.famAntes && F.famAntes !== 'spot' ? F.famAntes : 'banner'; const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); if (d.setFondo === 'frente' || d.setFondo === 'parabrisas') entrarFrente(); });
   if (d.setCielo) return cambio(() => { S.cielo = d.setCielo; });
   if (d.n) return cambio(() => { const n = (S.pz.p ? S.n : 0) + +d.n; if (n <= 0) { S.pz.p = false; S.n = 1; } else { S.pz.p = true; S.n = Math.min(8, n); } });
   if (d.addpet) return cambio(() => { const m = M.mascota(); m.tipo = d.addpet; S.pets.push(m); });
