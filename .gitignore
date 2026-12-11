@@ -2,3 +2,6 @@
 *.antes*.js
 *.antes*.css
 .claude/
+
+# piezas del banco SURA: solo locales, nunca al repo público
+kit/

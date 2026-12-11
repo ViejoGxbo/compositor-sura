@@ -479,3 +479,41 @@ button,.ficha,.op{transition:transform .1s,background-color .15s,border-color .1
 .lienzo .boceto .cabeza.fg:hover circle:not(.toque),.lienzo .boceto .cabeza.fg:focus-visible circle:not(.toque){stroke-opacity:1;stroke-width:2}
 .lienzo .boceto .cabeza.selPz *:not(.toque){stroke:#E2E92D;stroke-opacity:1;stroke-width:2.4}
 .lienzo .boceto .cabeza.selPz .toque{fill:rgba(226,233,45,.12)}
+
+/* ---------- armador con piezas del banco ---------- */
+.armador{position:fixed;inset:0;z-index:90;display:grid;grid-template-columns:300px 1fr;grid-template-rows:auto 1fr;background:#071A5C;color:#fff}
+.armador[hidden]{display:none}
+.ar-barra{grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,.14)}
+.ar-barra h2{margin:0;font-size:17px;margin-right:auto}
+.ar-fmt{display:flex;gap:2px;border:1.5px solid rgba(255,255,255,.3);border-radius:12px;padding:3px}
+.ar-fmt button{min-height:32px;padding:0 12px;border:0;border-radius:9px;background:none;color:#C9D3FF;cursor:pointer;font:inherit;font-size:14px}
+.ar-fmt button[aria-pressed=true]{background:#fff;color:#031163;font-weight:600}
+.ar-acc{display:flex;gap:8px}
+.ar-lista{overflow-y:auto;padding:14px;border-right:1px solid rgba(255,255,255,.14)}
+.ar-lista h3{margin:6px 0 10px;font-size:15px}
+.ar-lista h4{margin:14px 0 6px;font-size:12px;color:#9FB2F5;font-weight:600}
+.ar-lista .enlace{color:#C9D3FF}
+.ar-fuente{display:block;width:100%;text-align:left;padding:9px 12px;margin-bottom:4px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.04);color:#fff;font:inherit;font-size:14px;cursor:pointer}
+.ar-fuente:hover{background:rgba(255,255,255,.12)}
+.ar-todo{width:100%;margin-bottom:8px;color:#fff;border-color:#fff}
+.ar-ayuda,.ar-cargando{font-size:13px;color:#C9D3FF;margin:6px 0}
+.ar-piezas{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ar-piezas button{aspect-ratio:1;padding:6px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#fff;cursor:pointer}
+.ar-piezas button:hover{outline:2px solid #E2E92D}
+.ar-piezas svg{width:100%;height:100%;display:block}
+.ar-centro{display:grid;grid-template-rows:1fr auto auto;gap:10px;padding:16px;min-height:0;min-width:0}
+.ar-mesa{min-height:0;display:grid;place-items:center}
+.ar-lienzo{max-width:100%;max-height:100%;width:auto;height:100%;background:#fff;box-shadow:0 18px 40px -18px #000;touch-action:none;aspect-ratio:auto}
+.ar-pz{cursor:grab}
+.ar-pz:active{cursor:grabbing}
+.ar-caja{fill:none;stroke:none;pointer-events:none}
+.ar-pz.sel .ar-caja{stroke:#0332C6;stroke-width:2;stroke-dasharray:6 4}
+.ar-herr{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+.ar-herr[hidden]{display:none}
+.ar-herr button{min-height:36px;min-width:36px;padding:0 12px;border:1px solid rgba(255,255,255,.3);border-radius:99px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:14px;cursor:pointer}
+.ar-herr button:hover{background:rgba(255,255,255,.18)}
+.ar-herr button:disabled{opacity:.4;cursor:default}
+.ar-herr .peligro{border-color:#FF7768;color:#FFB3AA}
+.ar-herr input{width:140px;accent-color:#E2E92D}
+.ar-nota{margin:0;font-size:13px;color:#9FB2F5;text-align:center}
+@media (max-width:800px){.armador{grid-template-columns:1fr;grid-template-rows:auto 40vh 1fr}.ar-lista{border-right:0;border-bottom:1px solid rgba(255,255,255,.14)}}
