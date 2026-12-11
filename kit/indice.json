@@ -1,0 +1,692 @@
+[
+ {
+  "id": "k01",
+  "nombre": "Adulto Mayor",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k02",
+  "nombre": "Adulto Mayor 1",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k03",
+  "nombre": "Adulto Mayor 2",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k04",
+  "nombre": "Educacion",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 600"
+ },
+ {
+  "id": "k05",
+  "nombre": "Educacion 1",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 600"
+ },
+ {
+  "id": "k06",
+  "nombre": "Educacion 2",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 600"
+ },
+ {
+  "id": "k07",
+  "nombre": "Niño",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k08",
+  "nombre": "Niño 1",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k09",
+  "nombre": "Niño 2",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k10",
+  "nombre": "Niño 3",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k11",
+  "nombre": "Plan Recompensa",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 600"
+ },
+ {
+  "id": "k12",
+  "nombre": "Plan Recompensa 1",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 600"
+ },
+ {
+  "id": "k13",
+  "nombre": "Plan Recompensa 2",
+  "carpeta": "Autonomia",
+  "vb": "0 0 500 600"
+ },
+ {
+  "id": "k14",
+  "nombre": "Celular",
+  "carpeta": "Conectividad",
+  "vb": "0 0 169.16 294.24"
+ },
+ {
+  "id": "k15",
+  "nombre": "Celular 1",
+  "carpeta": "Conectividad",
+  "vb": "0 0 169.16 294.24"
+ },
+ {
+  "id": "k16",
+  "nombre": "Celular 2",
+  "carpeta": "Conectividad",
+  "vb": "0 0 169.16 294.24"
+ },
+ {
+  "id": "k17",
+  "nombre": "Computador",
+  "carpeta": "Conectividad",
+  "vb": "0 0 374.15 335.86"
+ },
+ {
+  "id": "k18",
+  "nombre": "Computador 1",
+  "carpeta": "Conectividad",
+  "vb": "0 0 374.15 335.86"
+ },
+ {
+  "id": "k19",
+  "nombre": "Computador 2",
+  "carpeta": "Conectividad",
+  "vb": "0 0 374.15 335.86"
+ },
+ {
+  "id": "k20",
+  "nombre": "Conectividad",
+  "carpeta": "Conectividad",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k21",
+  "nombre": "Conectividad 1",
+  "carpeta": "Conectividad",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k22",
+  "nombre": "Conectividad 2",
+  "carpeta": "Conectividad",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k23",
+  "nombre": "Teletrabajo",
+  "carpeta": "Conectividad",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k24",
+  "nombre": "Teletrabajo 1",
+  "carpeta": "Conectividad",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k25",
+  "nombre": "Teletrabajo 2",
+  "carpeta": "Conectividad",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k26",
+  "nombre": "Alerta",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k27",
+  "nombre": "Megafono",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k28",
+  "nombre": "Sirena",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k29",
+  "nombre": "calendario",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k30",
+  "nombre": "calendario 1",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k31",
+  "nombre": "calendario 2",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k32",
+  "nombre": "Documentos",
+  "carpeta": "Elementos",
+  "vb": "0 0 384.67 508.86"
+ },
+ {
+  "id": "k33",
+  "nombre": "Documentos 1",
+  "carpeta": "Elementos",
+  "vb": "0 0 384.67 508.86"
+ },
+ {
+  "id": "k34",
+  "nombre": "Documentos 2",
+  "carpeta": "Elementos",
+  "vb": "0 0 384.67 508.86"
+ },
+ {
+  "id": "k35",
+  "nombre": "Notificaciones",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k36",
+  "nombre": "Notificaciones 1",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k37",
+  "nombre": "Notificaciones 2",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k38",
+  "nombre": "Quimicos",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k39",
+  "nombre": "Quimicos 1",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k40",
+  "nombre": "Quimicos 2",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k41",
+  "nombre": "Ubicacion",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k42",
+  "nombre": "Ubicacion 1",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k43",
+  "nombre": "Ubicacion 2",
+  "carpeta": "Elementos",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k44",
+  "nombre": "Ingeniero Obra",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k45",
+  "nombre": "Ingeniero Obra 1",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k46",
+  "nombre": "Ingeniero Obra 2",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k47",
+  "nombre": "Espacios Confinados",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 387.99"
+ },
+ {
+  "id": "k48",
+  "nombre": "Espacios Confinados 1",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 387.99"
+ },
+ {
+  "id": "k49",
+  "nombre": "Espacios Confinados 2",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 387.99"
+ },
+ {
+  "id": "k50",
+  "nombre": "Mensajeria",
+  "carpeta": "Empresas",
+  "vb": "0 0 300 500"
+ },
+ {
+  "id": "k51",
+  "nombre": "Mensajeria 1",
+  "carpeta": "Empresas",
+  "vb": "0 0 300 500"
+ },
+ {
+  "id": "k52",
+  "nombre": "Mensajeria 2",
+  "carpeta": "Empresas",
+  "vb": "0 0 300 500"
+ },
+ {
+  "id": "k53",
+  "nombre": "Riesgo Electrico",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 582.83"
+ },
+ {
+  "id": "k54",
+  "nombre": "Riesgo Electrico 1",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 582.83"
+ },
+ {
+  "id": "k55",
+  "nombre": "Riesgo Electrico 2",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 582.83"
+ },
+ {
+  "id": "k56",
+  "nombre": "Soldador",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 473.57"
+ },
+ {
+  "id": "k57",
+  "nombre": "Soldador 1",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 473.57"
+ },
+ {
+  "id": "k58",
+  "nombre": "Soldador 2",
+  "carpeta": "Empresas",
+  "vb": "0 0 500 473.57"
+ },
+ {
+  "id": "k59",
+  "nombre": "Cocina 1440x720",
+  "carpeta": "Hogar",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k60",
+  "nombre": "footer-arriendo-1440x720-off",
+  "carpeta": "Hogar",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k61",
+  "nombre": "footer-arriendo-1440x720-on-1",
+  "carpeta": "Hogar",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k62",
+  "nombre": "banner llaves",
+  "carpeta": "Hogar",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k63",
+  "nombre": "Salud Animal",
+  "carpeta": "Mascotas",
+  "vb": "0 0 675.74 500"
+ },
+ {
+  "id": "k64",
+  "nombre": "Salud Animal 1",
+  "carpeta": "Mascotas",
+  "vb": "0 0 675.74 500"
+ },
+ {
+  "id": "k65",
+  "nombre": "Carro Varado",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 700"
+ },
+ {
+  "id": "k66",
+  "nombre": "Banner Varado",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k67",
+  "nombre": "Card moto 1440x650",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1440 650"
+ },
+ {
+  "id": "k68",
+  "nombre": "Bicicleta",
+  "carpeta": "Movilidad",
+  "vb": "0 0 675.74 500"
+ },
+ {
+  "id": "k69",
+  "nombre": "Bicicleta 1",
+  "carpeta": "Movilidad",
+  "vb": "0 0 675.74 500"
+ },
+ {
+  "id": "k70",
+  "nombre": "Carro Cantando",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 700"
+ },
+ {
+  "id": "k71",
+  "nombre": "Carro",
+  "carpeta": "Movilidad",
+  "vb": "0 0 808.37 559.68"
+ },
+ {
+  "id": "k72",
+  "nombre": "Carro 1",
+  "carpeta": "Movilidad",
+  "vb": "0 0 808.37 559.68"
+ },
+ {
+  "id": "k73",
+  "nombre": "Carro 2",
+  "carpeta": "Movilidad",
+  "vb": "0 0 808.37 559.68"
+ },
+ {
+  "id": "k74",
+  "nombre": "Carro Camping",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k75",
+  "nombre": "Carro Camping 1",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k76",
+  "nombre": "Carro Interior",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 700"
+ },
+ {
+  "id": "k77",
+  "nombre": "Moto Accesorios",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 808.37"
+ },
+ {
+  "id": "k78",
+  "nombre": "Moto Ciudad",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 700"
+ },
+ {
+  "id": "k79",
+  "nombre": "Moto Lluvia",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 700"
+ },
+ {
+  "id": "k80",
+  "nombre": "Moto Mirador",
+  "carpeta": "Movilidad",
+  "vb": "0 0 1500 700"
+ },
+ {
+  "id": "k81",
+  "nombre": "Movilidad Taller",
+  "carpeta": "Movilidad",
+  "vb": "0 0 600 300"
+ },
+ {
+  "id": "k82",
+  "nombre": "Movilidad Taller 1",
+  "carpeta": "Movilidad",
+  "vb": "0 0 600 300"
+ },
+ {
+  "id": "k83",
+  "nombre": "Movilidad Taller 2",
+  "carpeta": "Movilidad",
+  "vb": "0 0 600 300"
+ },
+ {
+  "id": "k84",
+  "nombre": "Maternas",
+  "carpeta": "Salud",
+  "vb": "0 0 233.76 418.7"
+ },
+ {
+  "id": "k85",
+  "nombre": "Maternas 1",
+  "carpeta": "Salud",
+  "vb": "0 0 233.76 418.7"
+ },
+ {
+  "id": "k86",
+  "nombre": "Maternas 2",
+  "carpeta": "Salud",
+  "vb": "0 0 233.76 418.7"
+ },
+ {
+  "id": "k87",
+  "nombre": "Alimentacion",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k88",
+  "nombre": "Alimentacion 1",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k89",
+  "nombre": "Alimentacion 2",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k90",
+  "nombre": "Alimentacion 3",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k91",
+  "nombre": "Rayos x",
+  "carpeta": "Salud",
+  "vb": "0 0 400 400"
+ },
+ {
+  "id": "k92",
+  "nombre": "Rayos x 1",
+  "carpeta": "Salud",
+  "vb": "0 0 400 400"
+ },
+ {
+  "id": "k93",
+  "nombre": "Rayos x 2",
+  "carpeta": "Salud",
+  "vb": "0 0 400 400"
+ },
+ {
+  "id": "k94",
+  "nombre": "Deporte",
+  "carpeta": "Salud",
+  "vb": "0 0 400 500"
+ },
+ {
+  "id": "k95",
+  "nombre": "Deporte 1",
+  "carpeta": "Salud",
+  "vb": "0 0 400 500"
+ },
+ {
+  "id": "k96",
+  "nombre": "Deporte 2",
+  "carpeta": "Salud",
+  "vb": "0 0 400 500"
+ },
+ {
+  "id": "k97",
+  "nombre": "Medico 1",
+  "carpeta": "Salud",
+  "vb": "0 0 250.26 317.87"
+ },
+ {
+  "id": "k98",
+  "nombre": "Medico 2",
+  "carpeta": "Salud",
+  "vb": "0 0 250.26 317.87"
+ },
+ {
+  "id": "k99",
+  "nombre": "Medico 3",
+  "carpeta": "Salud",
+  "vb": "0 0 250.26 317.87"
+ },
+ {
+  "id": "k100",
+  "nombre": "Odontologia",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k101",
+  "nombre": "Odontologia 1",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k102",
+  "nombre": "Odontologia 2",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k103",
+  "nombre": "Oftamologia",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k104",
+  "nombre": "Oftamologia 1",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k105",
+  "nombre": "Oftamologia 2",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k106",
+  "nombre": "Salud Mental",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k107",
+  "nombre": "Salud Mental 1",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k108",
+  "nombre": "Salud Mental 2",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k109",
+  "nombre": "Salud Mental",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k110",
+  "nombre": "Salud Mental 1",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k111",
+  "nombre": "Vacunacion",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k112",
+  "nombre": "Vacunacion 1",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k113",
+  "nombre": "Vacunacion 2",
+  "carpeta": "Salud",
+  "vb": "0 0 500 500"
+ },
+ {
+  "id": "k114",
+  "nombre": "Aeropuerto 1440x720",
+  "carpeta": "Viajes",
+  "vb": "0 0 1440 720"
+ },
+ {
+  "id": "k115",
+  "nombre": "Avion 1440x720",
+  "carpeta": "Viajes",
+  "vb": "0 0 1440 720"
+ }
+]
