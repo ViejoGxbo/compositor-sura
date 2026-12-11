@@ -121,12 +121,32 @@ function construir() {
   const L = panel.querySelector('.ar-lienzo');
   L.addEventListener('pointerdown', agarrar);
 }
+let buscado = '';
+const abiertas = new Set();
+function filtrar(caja) {
+  const q = buscado.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  let total = 0;
+  caja.querySelectorAll('details').forEach(d => {
+    let n = 0;
+    d.querySelectorAll('.ar-fuente').forEach(b => { const ok = !q || b.dataset.txt.normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q); b.hidden = !ok; n += ok; });
+    d.hidden = !n; total += n;
+    if (q) d.open = true; else d.open = abiertas.has(d.dataset.carpeta);
+  });
+  caja.querySelector('.ar-nada').hidden = !!total;
+}
 async function pintarLista() {
   const caja = panel.querySelector('.ar-lista');
   if (!fuenteAbierta) {
     const grupos = {};
     indice.forEach(f => (grupos[f.carpeta] = grupos[f.carpeta] || []).push(f));
-    caja.innerHTML = `<h3>Movilidad · banco V2</h3>` + Object.entries(grupos).map(([c, l]) => `<div class="ar-grupo"><h4>${esc(c)}</h4>${l.map(f => `<button class="ar-fuente" data-fuente="${f.id}">${esc(f.nombre)}</button>`).join('')}</div>`).join('');
+    caja.innerHTML = `<h3>Banco V2 · ${indice.length} ilustraciones</h3>
+      <input class="ar-buscar" type="search" placeholder="Buscar: carro, perro, médico…" aria-label="Buscar ilustración" value="${esc(buscado)}">`
+      + Object.entries(grupos).map(([c, l]) => `<details class="ar-grupo" data-carpeta="${esc(c)}"${abiertas.has(c) ? ' open' : ''}><summary>${esc(c)} <span>${l.length}</span></summary>${l.map(f => `<button class="ar-fuente" data-fuente="${f.id}" data-txt="${esc((c + ' ' + f.nombre).toLowerCase())}">${esc(f.nombre)}</button>`).join('')}</details>`).join('')
+      + `<p class="ar-ayuda ar-nada" hidden>No hay ilustraciones con ese nombre.</p>`;
+    const inp = caja.querySelector('.ar-buscar');
+    inp.addEventListener('input', () => { buscado = inp.value; filtrar(caja); });
+    caja.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (!buscado) d.open ? abiertas.add(d.dataset.carpeta) : abiertas.delete(d.dataset.carpeta); }));
+    filtrar(caja);
     return;
   }
   const meta = indice.find(f => f.id === fuenteAbierta);
