@@ -202,6 +202,7 @@ function pintarPasos() {
         ${p.alt ? `<button class="btn linea" data-alt="${i}">${esc(p.alt[0])}</button>` : ''}
       </div>
     </div>`).join('');
+  if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit local)
 }
 async function copiar(texto, msj) {
   try { await navigator.clipboard.writeText(texto); aviso(msj || 'Copiado'); }
