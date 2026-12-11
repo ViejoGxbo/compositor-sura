@@ -76,7 +76,7 @@ function persona(p, ropa, piel) {
   const lw = hw * .92, pie = e.pie;
   const top = camisa({...p, ropa: ropa || p.ropa});
   const manga = sombra(top, .2);
-  const pelC = p.cab === 'canoso' ? CANA : PELO;
+  const pelC = PELO_COL[p.pelo] || (p.cab === 'canoso' ? CANA : PELO);
   let s = piso(silla ? 30 : cx, 146, silla ? 22 : hw + 6);
   // silla de ruedas detrás del cuerpo
   if (silla) s += `<path d="M14 ${hom + 6} L17 ${cad + 2} H45" fill="none" stroke="${NAVY}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -111,6 +111,7 @@ function persona(p, ropa, piel) {
   s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${piel}"/>`;
   s += pelo(p.cab, cx, cy, r, pelC, false);
   if (p.incl === 'gafas') s += `<path d="M${cx - r * .2} ${cy + 1} h${r + .6}" stroke="${NAVY}" stroke-width="1.1"/><rect x="${cx + r * .1}" y="${cy - .8}" width="${r * .62}" height="${r * .42}" rx="1.2" fill="none" stroke="${NAVY}" stroke-width="1.1"/>`;
+  s += barba(p, cx, cy, r, pelC) + acces(p, cx, cy, r, hom, sw, aw, manoY, pelC);
   if (p.incl === 'audífono') s += `<circle cx="${cx - r * .1}" cy="${cy + 1.5}" r="1.7" fill="#0332C6" stroke="#fff" stroke-width=".7"/>`;
   // apoyos
   if (p.incl === 'bastón guía') { const x = cx + sw + aw * .15; s += `<path d="M${x} ${manoY} L${x + 9} 145" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M${x} ${manoY} L${x + 9} 145" stroke="${NAVY}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0 0 40 200" opacity=".25"/><path d="M${x + 7.3} 137 L${x + 9} 145" stroke="#E5533F" stroke-width="2.4" stroke-linecap="round"/>`; }
@@ -122,6 +123,34 @@ function persona(p, ropa, piel) {
   const k = ALTURA[p.cuerpo] || 1;
   const m = (silla ? 1.86 : e.m * k) * (150 / 140) * (silla ? 1 : 1);
   return {svg: `<svg viewBox="0 0 60 150" aria-hidden="true">${s}</svg>`, ar: 60 / 150, m, k: m / 2, silla};
+}
+
+const PELO_COL = {negro: '#1F1A2E', 'castaño oscuro': '#4A2E22', 'castaño claro': '#8A5A3B', rubio: '#D9B45A', pelirrojo: '#C4562E', gris: '#B8BCC8', 'teñido de aqua': '#00AEC7', 'teñido de coral': '#FF7768'};
+function barba(p, cx, cy, r, col) {
+  const b = p.gen !== 'mujer' && !/bebé|niño/.test(p.edad) ? p.barba : '';
+  if (!b || b === 'sin barba') return '';
+  const c = PELO_COL[p.pelo] || col;
+  const masa = k => `<path d="M${cx - r * .9} ${cy + r * .05} Q${cx - r * .75} ${cy + r * (1 + .4 * k)} ${cx + r * .15} ${cy + r * (1 + .35 * k)} Q${cx + r * .98} ${cy + r * (.9 + .3 * k)} ${cx + r * .98} ${cy + r * .25} Q${cx + r * .55} ${cy + r * .7} ${cx + r * .05} ${cy + r * .62} Q${cx - r * .45} ${cy + r * .55} ${cx - r * .9} ${cy + r * .05} Z" fill="${c}"/>`;
+  const bigote = `<path d="M${cx + r * .12} ${cy + r * .5} Q${cx + r * .5} ${cy + r * .32} ${cx + r * .88} ${cy + r * .5} Q${cx + r * .5} ${cy + r * .62} ${cx + r * .12} ${cy + r * .5} Z" fill="${c}"/>`;
+  if (b === 'barba completa') return masa(1) + bigote;
+  if (b === 'barba corta') return masa(.3) + bigote;
+  if (b === 'barba de tres días') return `<g opacity=".35">${masa(.2)}</g>`;
+  if (b === 'bigote') return bigote;
+  if (b === 'candado') return bigote + `<ellipse cx="${cx + r * .45}" cy="${cy + r * .88}" rx="${r * .28}" ry="${r * .2}" fill="${c}"/>`;
+  return '';
+}
+function acces(p, cx, cy, r, hom, sw, aw, manoY, col) {
+  const a = p.acc || []; let s = '';
+  if (a.includes('pañoleta en la cabeza')) s += `<path d="M${cx - r - .6} ${cy + r * .2} V${cy - r * .1} A${r + .6} ${r + .6} 0 0 1 ${cx + r + .6} ${cy - r * .1} V${cy - r * .05} Q${cx} ${cy - r * .5} ${cx - r - .6} ${cy + r * .2} Z" fill="#FF7768"/><path d="M${cx - r} ${cy - r * .1} l-4 -2 l1 4 Z" fill="#FF7768"/>`;
+  if (a.includes('gorra')) s += `<path d="M${cx - r - .4} ${cy - r * .05} A${r + .4} ${r + .4} 0 0 1 ${cx + r + .4} ${cy - r * .05} Z" fill="#0332C6"/><path d="M${cx + r * .2} ${cy - r * .08} H${cx + r * 1.75}" stroke="#0332C6" stroke-width="2" stroke-linecap="round"/>`;
+  if (a.includes('sombrero')) s += `<path d="M${cx - r * .8} ${cy - r * .35} Q${cx - r * .7} ${cy - r * 1.55} ${cx} ${cy - r * 1.5} Q${cx + r * .7} ${cy - r * 1.55} ${cx + r * .8} ${cy - r * .35} Z" fill="#E8EC9D"/><path d="M${cx - r * 1.7} ${cy - r * .3} H${cx + r * 1.7}" stroke="#E8EC9D" stroke-width="2.2" stroke-linecap="round"/>`;
+  if (a.includes('gafas de sol')) s += `<path d="M${cx - r * .2} ${cy + 1} h${r + .6}" stroke="${NAVY}" stroke-width="1.1"/><rect x="${cx + r * .1}" y="${cy - .8}" width="${r * .66}" height="${r * .45}" rx="1.4" fill="${NAVY}"/>`;
+  if (a.includes('aretes')) s += `<circle cx="${cx - r * .12}" cy="${cy + r * .62}" r="1.2" fill="#E2E92D"/>`;
+  if (a.includes('audífonos de diadema')) s += `<path d="M${cx - r * .95} ${cy} A${r + 1.2} ${r + 1.2} 0 0 1 ${cx + r * .7} ${cy - r * .75}" fill="none" stroke="${NAVY}" stroke-width="1.4"/><rect x="${cx - r * .45}" y="${cy - r * .05}" width="${r * .5}" height="${r * .7}" rx="1.4" fill="${NAVY}"/>`;
+  if (a.includes('collar')) s += `<path d="M${cx - r * .6} ${hom + .5} Q${cx} ${hom + 6} ${cx + r * .6} ${hom + .5}" fill="none" stroke="#E2E92D" stroke-width="1.3" stroke-dasharray="1.4 1"/>`;
+  if (a.includes('bufanda')) s += `<path d="M${cx - r * .75} ${hom - 2} H${cx + r * .75} V${hom + 3} H${cx - r * .75} Z M${cx + r * .2} ${hom + 2} V${hom + 13} H${cx + r * .65} V${hom + 2}" fill="#FF7768"/>`;
+  if (a.includes('reloj')) s += `<rect x="${cx + sw + aw * .15 - 2}" y="${manoY - aw * 1.4}" width="4" height="2.4" rx=".6" fill="${NAVY}"/>`;
+  return s;
 }
 
 function cabeza(_p, piel, x, y, r, cab) {

@@ -23,6 +23,11 @@ const TOMAS = {
   pd:  ['plano detalle', 'Manos u objeto, muy de cerca.', 'PLANO DETALLE: muy de cerca sobre las manos o el objeto de la acción; las personas no se ven completas.']
 };
 const CORTA = /^(pa|pm|pp|pd)$/;
+const BARBAS = ['sin barba', 'barba de tres días', 'barba corta', 'barba completa', 'bigote', 'candado'];
+const PELOS = [['', 'Libre'], 'negro', 'castaño oscuro', 'castaño claro', 'rubio', 'pelirrojo', 'gris', 'teñido de aqua', 'teñido de coral'];
+const ACCES = ['gafas de sol', 'gorra', 'sombrero', 'pañoleta en la cabeza', 'aretes', 'collar', 'reloj', 'audífonos de diadema', 'bufanda'];
+const ESTILOS_ROPA = [['', 'Libre'], 'casual', 'deportivo', 'elegante', 'de oficina', 'de trabajo', 'playero'];
+const conBarba = p => p.gen !== 'mujer' && !/bebé|niño/.test(p.edad);
 const ZONA_TXT = {'mitad izquierda': 'el 40 % izquierdo de la imagen (de arriba abajo)', 'mitad derecha': 'el 40 % derecho de la imagen (de arriba abajo)', 'parte superior': 'el 30 % superior de la imagen (de lado a lado)'};
 const FEM = /moto|grúa|van|camioneta/;
 const sinHex = t => t.replace(/ \(#.*\)/, '');
@@ -369,6 +374,10 @@ function pintarAfinar() {
         <div class="campo"><span class="lbl">Piel</span><div class="piel">${M.PIEL.map(([n, c]) => `<button style="background:${c}" data-piel="${i}" data-v="${n}" aria-pressed="${p.piel === n}" title="${n}" aria-label="Piel ${n}"></button>`).join('')}</div></div>
         ${seg('Complexión', `p.${i}.cuerpo`, M.CUERPO, p.cuerpo)}
         ${chs('Cabello', `p.${i}.cab`, M.CAB, p.cab)}
+        ${chs('Color de cabello', `p.${i}.pelo`, PELOS, p.pelo || '')}
+        ${conBarba(p) ? chs('Barba', `p.${i}.barba`, BARBAS, p.barba || 'sin barba') : ''}
+        <div class="campo"><span class="lbl" aria-hidden="true">Accesorios</span><div class="chips" role="group" aria-label="Accesorios (puedes elegir varios)">${ACCES.map(a => `<button type="button" data-accp="${i}" data-v="${esc(a)}" aria-pressed="${(p.acc || []).includes(a)}">${esc(cap(a))}</button>`).join('')}</div></div>
+        ${chs('Estilo de ropa', `p.${i}.estilo`, ESTILOS_ROPA, p.estilo || '')}
         ${chs('Emoción', `p.${i}.emo`, ['según la escena', ...M.EMO], p.emo)}
         ${chs('Inclusión', `p.${i}.incl`, M.INCL, p.incl)}
         ${S.pz.v ? seg('Dónde está', `p.${i}.en`, [['', 'Según la acción'], ['v', /moto/.test(F.vtipo) ? 'En la moto' : 'Dentro del vehículo'], ['fuera', 'Afuera']], p.en || '') : ''}
@@ -601,6 +610,7 @@ $('#afinar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.path && d.v !== undefined) return cambio(() => ponerRuta(d.path, d.v));
   if (d.piel) cambio(() => { S.people[+d.piel].piel = d.v; });
+  if (d.accp) cambio(() => { const p = S.people[+d.accp], a = p.acc || []; p.acc = a.includes(d.v) ? a.filter(x => x !== d.v) : [...a, d.v]; });
   if ('addpet' in d) cambio(() => S.pets.push(M.mascota()));
   if (d.quitarpet) cambio(() => S.pets.splice(+d.quitarpet, 1));
   if (d.pal) cambio(() => { S.pal = S.pal.includes(d.pal) ? S.pal.filter(c => c !== d.pal) : [...S.pal, d.pal]; if (!S.pal.length) S.pal = [d.pal]; });
