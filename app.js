@@ -791,7 +791,7 @@ function ajustarPrompt(p, t) {
   if (typeof t !== 'string' || !p) return t;
   const id = p.id || '', final = id === 'r' || id === 'u';
   const tm = S.fam === 'spot' ? '' : (F.toma || '');
-  const toma = tm && S.fondo !== 'cabina' ? `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}` : '';
+  const toma = tm && !CERCA.test(S.fondo) ? `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}` : '';
   const zona = F.texto && S.fam !== 'spot' ? `ESPACIO PARA TEXTO (obligatorio; revísalo antes de entregar): ${ZONA_TXT[F.texto]} queda como fondo continuo y sencillo (cielo, pared o paisaje lejano con muy poco detalle), sin personas, cabezas, manos, vehículos ni objetos. Toda la acción cabe en el resto del cuadro. Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona.` : '';
   if (toma && CORTA.test(tm)) t = t.replace(/; nada cortado por el borde/g, '').replace(/, sin cortes:/g, ':').replace(/ nada cortado por el borde\./g, '');
   const extra = [toma, zona].filter(Boolean).join('\n\n');
@@ -801,7 +801,52 @@ function ajustarPrompt(p, t) {
   if ((id === 'e' || id === 'f0') && zona) return t + '\n' + zona;
   return t;
 }
-{ const base = M.promptDe; M.promptDe = p => ajustarPrompt(p, base(p)); pintar(); }
+/* ---------- pulido final del prompt: sin contradicciones, más corto y con el trazo primero ---------- */
+const CERCA = /^(frente|parabrisas|cabina)$/;     // vistas pegadas al carro: no usan la toma
+const TRAZO = 'LO MÁS IMPORTANTE · TRAZO: SIN CONTORNO EXTERIOR. Personas, animales, vehículos y objetos se separan del fondo solo por el color, nunca con una línea alrededor de la silueta. La línea fina azul marino #031163, dibujada a mano, va SOLO por dentro: rasgos de la cara, pliegues y costuras de la ropa, puertas, ventanas y rines del vehículo, rizos de las copas. Sin esas líneas interiores la imagen no sirve.';
+const REFS = 'REFERENCIA DE ESTILO: si adjunto ilustraciones del banco SURA, son la referencia principal. La imagen debe parecer hecha por el mismo ilustrador (mismo trazo, proporciones, paleta y nivel de detalle), sin copiar sus personajes ni su escena. Nunca un vector genérico de stock.';
+const COLOCAR = `CÓMO COLOCAR LOS ELEMENTOS:
+- Todo sobre el mismo piso y en la misma perspectiva: pies y llantas tocan el suelo, nada flota; el vehículo sigue las líneas de fuga y va en su carril.
+- Escala real: un adulto mide un poco menos que una puerta y la llanta llega a la rodilla. La cámara está a la altura de los ojos: las cabezas de quienes están de pie quedan cerca del horizonte.
+- Las personas se miran entre ellas o miran lo que hacen. Si van en el carro, el conductor al volante a la izquierda y todos visibles con el cinturón.
+- Lo cercano tapa lo lejano y nada tapa una cara. Sombras planas hacia el mismo lado. Nada pegado al borde.`;
+const COLOCAR_SPOT = 'CÓMO COLOCAR LOS ELEMENTOS: escala real entre personas, animales y vehículo; las personas se miran entre ellas o miran lo que hacen; solo una sombra plana de color bajo pies y llantas; mucho aire alrededor y nada cortado.';
+const COLOCAR_CERCA = 'CÓMO COLOCAR LOS ELEMENTOS: las caras de los ocupantes son lo principal y nada las tapa; el cinturón cruzado en diagonal en cada uno. Aquí SÍ se permite cortar el carro y a las personas por los bordes.';
+function pulirPrompt(p, t) {
+  if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
+  const spot = S.fam === 'spot', cerca = !spot && CERCA.test(S.fondo), pegado = cerca && /^(parabrisas|cabina)$/.test(S.fondo);
+  const conVeh = S.pz && S.pz.v, conToma = !!(F.toma && S.fam !== 'spot' && !cerca);
+  // la lista "CÓMO COLOCAR" larga se cambia por la corta (o por la de vista cercana)
+  t = t.replace(/CÓMO COLOCAR LOS ELEMENTOS[^\n]*\n(?:- [^\n]*\n?)+/, () => (cerca ? COLOCAR_CERCA : spot ? COLOCAR_SPOT : COLOCAR) + '\n');
+  // líneas que sobran o chocan
+  const fuera = [
+    /^Deja la .* de la imagen limpia y clara para poner texto\.$/,        // lo dice ESPACIO PARA TEXTO (o se pidió sin texto)
+    /^ILUSTRACIÓN COMPLETA EN UN SOLO PASO\.$/,
+  ];
+  if (spot) fuera.push(/^ESPACIO PARA LA ACCIÓN:/);
+  if (pegado) fuera.push(/^PLACA:/, /^Completo dentro del lienzo/, /^ESPACIO PARA LA ACCIÓN:/, /^PROFUNDIDAD EN 4 CAPAS/);
+  t = t.split('\n').filter(l => !fuera.some(r => r.test(l.trim()))).join('\n');
+  // vista pegada al carro: nada de placa, llantas ni "sin cortes"
+  if (pegado) t = t.replace(/ Placa [^.]*\.( Caracteres inventados[^.]*\.)?/g, '').replace(/; llantas completas y visibles/g, '').replace(/, sin cortes:/g, ':').replace(/; nada cortado por el borde/g, '').replace(/ nada cortado por el borde\./g, '');
+  if (cerca) t = t.replace(/Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona./, 'En esta vista esa franja es el cielo sobre el techo del carro: nunca invadas esa zona.');
+  // la mascota en una vista pegada va atrás, asomada
+  if (pegado && S.pets.length) t = t.replace(/(\n\d\. (?:perro|gato|loro|conejo)[^\n;]*)(;|\n)/, '$1, en el asiento de atrás asomado entre los dos de adelante, con arnés$2');
+  // el porcentaje de la composición choca con el de la toma
+  if (conToma) t = t.replace(/ ?Encuadre: [^.\n]*entre el 25 y el 45 % de la altura\.?/g, '').replace(/ ?Personas entre el 25 y el 45 % de la altura de la imagen\./g, '');
+  // la vía para el vehículo: no aplica sin vehículo y en la playa es un camino junto a la arena
+  t = t.replace(/, con una vía, calle o camino visible y en perspectiva donde irá el vehículo \(nunca solo arena o pasto\)/,
+    !conVeh ? '' : S.fondo === 'playa' ? ', con un camino, malecón o parqueadero junto a la arena donde está el vehículo' : '$&');
+  // profundidad en una línea
+  t = t.replace(/^PROFUNDIDAD EN 4 CAPAS:.*$/m, 'PROFUNDIDAD: primer plano más oscuro que enmarca un borde; plano medio con línea fina en ventanas y copas; fondo más claro y simple, algunos elementos solo en línea; cielo amplio y limpio.');
+  // el check va en otro mensaje: ChatGPT no escribe después de dibujar
+  t = t.replace(/muéstrala, dime en una línea qué no cumplió la guía y espera mi indicación\./, 'muéstrala y espera mi indicación. Cuando escriba check, haz el CHECK SURA de las instrucciones del proyecto.');
+  // trazo (la corrección que más se repite) y referencia de estilo, arriba de todo
+  const cab = t.match(/^TÍTULO[^\n]*\n[^\n]*\n\n/);
+  const ini = [TRAZO, /referencia de estilo/i.test(t) ? '' : REFS].filter(Boolean).join('\n\n') + '\n\n';
+  t = cab ? cab[0] + ini + t.slice(cab[0].length) : ini + t;
+  return t.replace(/\n{3,}/g, '\n\n');
+}
+{ const base = M.promptDe; M.promptDe = p => pulirPrompt(p, ajustarPrompt(p, base(p))); pintar(); }
 
 /* ---------- la vista previa reacciona al clic ---------- */
 function saltar(el) { el.classList.remove('salta'); void el.offsetWidth; el.classList.add('salta'); }
