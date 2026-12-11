@@ -87,28 +87,45 @@ function persona(p, ropa, piel) {
     s += `<rect x="${cx + 11}" y="${pie - 4}" width="11" height="5" rx="2.5" fill="${ZAP}"/>`;
   } else {
     const prot = p.incl === 'prótesis de pierna';
-    s += `<path d="M${cx - hw} ${cad - 6} H${cx + hw} V${cad + 2} H${cx - hw} Z" fill="${PANT}"/>`;
-    s += `<path d="M${cx - lw * .55} ${cad} V${pie - 3}" stroke="${PANT}" stroke-width="${lw}" stroke-linecap="butt"/>`;
-    if (prot) s += `<path d="M${cx + lw * .55} ${cad} V${(cad + pie) / 2}" stroke="${PANT}" stroke-width="${lw}"/><path d="M${cx + lw * .55} ${(cad + pie) / 2} V${pie - 3}" stroke="#9AA0B5" stroke-width="2.6" stroke-linecap="round"/>`;
-    else s += `<path d="M${cx + lw * .55} ${cad} V${pie - 3}" stroke="${PANT}" stroke-width="${lw}" stroke-linecap="butt"/>`;
-    s += `<rect x="${cx - lw * .55 - lw / 2 - 2}" y="${pie - 4}" width="${lw + 2.5}" height="5" rx="2.5" fill="${ZAP}"/><rect x="${cx + lw * .55 - lw / 2 - .5}" y="${pie - 4}" width="${lw + 2.5}" height="5" rx="2.5" fill="${ZAP}"/>`;
+    // piernas afinadas hacia el tobillo, con rodilla suave y un poco abiertas
+    const rod = (cad + pie) / 2, tob = pie - 3.5;
+    const pierna = (l, hasta = tob) => {
+      const xi = cx + l * .7, xo = cx + l * hw, xa = cx + l * (lw * .62 + .4);
+      const ai = lw * .3, ao = lw * .34;
+      return `M${xi} ${cad - 3} L${xo} ${cad - 3} Q${xo + l * .4} ${rod - 6} ${cx + l * (lw * .62 + lw * .46)} ${rod} L${xa + l * ao} ${hasta} L${xa - l * ai} ${hasta} L${cx + l * (lw * .62 - lw * .42)} ${rod} Q${xi} ${rod - 10} ${xi} ${cad + 4} Z`;
+    };
+    s += `<path d="M${cx - hw} ${cad - 7} H${cx + hw} V${cad + 3} Q${cx} ${cad + 5} ${cx - hw} ${cad + 3} Z" fill="${PANT}"/>`;
+    s += `<path d="${pierna(-1)}" fill="${PANT}"/>`;
+    s += `<path d="${pierna(1, prot ? rod + 2 : tob)}" fill="${sombra(PANT, .12)}"/>`;
+    if (prot) s += `<path d="M${cx + lw * .62} ${rod + 1} V${pie - 3}" stroke="#9AA0B5" stroke-width="2.2" stroke-linecap="round"/>`;
+    // zapatos redondeados, la punta hacia afuera
+    const zap = l => { const x = cx + l * (lw * .62 + .4), w = lw * .72 + 1.2; return `<path d="M${x - l * w * .55} ${pie + .8} Q${x - l * w * .6} ${pie - 4.6} ${x} ${pie - 4.4} Q${x + l * w * 1.05} ${pie - 4} ${x + l * w * 1.1} ${pie - .4} Q${x + l * w * 1.1} ${pie + .9} ${x + l * w * .8} ${pie + .9} Z" fill="${ZAP}"/>`; };
+    s += zap(-1) + zap(1);
   }
-  // brazos (detrás del torso, salen del hombro)
-  const ax = sw - aw * .35, manoY = silla ? cad - 2 : cad - 1;
+  // brazos (detrás del torso): curva suave hombro → codo → mano
+  const manoY = silla ? cad - 2 : cad - 1;
   const brazo = (lado, prot) => {
-    const x0 = cx + lado * ax, x1 = cx + lado * (sw + aw * .15);
-    let b = `<path d="M${x0} ${hom + aw * .5} L${x1} ${manoY - aw * .6}" stroke="${manga}" stroke-width="${aw}" stroke-linecap="round"/>`;
-    b += prot ? `<circle cx="${x1}" cy="${manoY + 1}" r="${aw * .42}" fill="#9AA0B5"/>` : `<circle cx="${x1}" cy="${manoY + .5}" r="${aw * .5}" fill="${piel}"/>`;
+    const x0 = cx + lado * (sw - aw * .55), y0 = hom + aw * .55;
+    const xc = cx + lado * (sw + aw * .5), yc = (hom + manoY) / 2;
+    const x1 = cx + lado * (sw + aw * .1), y1 = manoY - aw * .7;
+    let b = `<path d="M${x0} ${y0} Q${xc} ${yc - 4} ${xc - lado * .4} ${yc + 2} T${x1} ${y1}" fill="none" stroke="${manga}" stroke-width="${aw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    b += prot ? `<circle cx="${x1}" cy="${manoY}" r="${aw * .42}" fill="#9AA0B5"/>` : `<ellipse cx="${x1}" cy="${manoY}" rx="${aw * .44}" ry="${aw * .58}" fill="${piel}"/>`;
     return b;
   };
   s += brazo(-1, false) + brazo(1, p.incl === 'prótesis de brazo');
   if (p.incl === 'tatuajes') s += `<path d="M${cx + sw + .5} ${hom + 22} l2 3 l-2 3" stroke="${NAVY}" stroke-width=".9" fill="none" opacity=".7"/>`;
-  // torso
-  const rad = Math.min(6, sw * .5);
-  s += `<path d="M${cx - sw + rad} ${hom} H${cx + sw - rad} Q${cx + sw} ${hom} ${cx + sw} ${hom + rad} L${cx + hw} ${cad - 4} Q${cx + hw} ${cad} ${cx + hw - 3} ${cad} H${cx - hw + 3} Q${cx - hw} ${cad} ${cx - hw} ${cad - 4} L${cx - sw} ${hom + rad} Q${cx - sw} ${hom} ${cx - sw + rad} ${hom} Z" fill="${top}"${borde(top)}/>`;
-  // cuello y cabeza
-  s += `<rect x="${cx - r * .32}" y="${cy + r * .7}" width="${r * .64}" height="${hom - cy - r * .55}" fill="${sombra(piel, .12)}"/>`;
-  s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${piel}"/>`;
+  // torso: hombros redondeados, cintura marcada y cadera
+  const mujer = p.gen === 'mujer';
+  const cin = Math.min(sw, hw) - (mujer ? 2 : .8), yCin = hom + (cad - hom) * .62;
+  const cue = r * .5;
+  const torso = `M${cx - cue} ${hom - 1.2} Q${cx - sw + 1} ${hom - 1.4} ${cx - sw} ${hom + 5} Q${cx - sw - .2} ${hom + 12} ${cx - cin} ${yCin} Q${cx - hw - .4} ${cad - 4} ${cx - hw} ${cad} H${cx + hw} Q${cx + hw + .4} ${cad - 4} ${cx + cin} ${yCin} Q${cx + sw + .2} ${hom + 12} ${cx + sw} ${hom + 5} Q${cx + sw - 1} ${hom - 1.4} ${cx + cue} ${hom - 1.2} Q${cx} ${hom + 2.4} ${cx - cue} ${hom - 1.2} Z`;
+  const tid = 't' + (++uid);
+  s += `<clipPath id="${tid}"><path d="${torso}"/></clipPath><path d="${torso}" fill="${top}"${borde(top)}/>`;
+  // volumen: costado derecho en sombra y cuello de la prenda
+  s += `<g clip-path="url(#${tid})"><path d="M${cx + sw * .35} ${hom - 3} Q${cx + sw * .55} ${(hom + cad) / 2} ${cx + hw * .4} ${cad + 2} H${cx + sw + 4} V${hom - 3} Z" fill="${sombra(top, .16)}"/></g>`;
+  // cuello afinado y cabeza ovalada
+  s += `<path d="M${cx - r * .34} ${cy + r * .6} L${cx - r * .4} ${hom} Q${cx} ${hom + 2} ${cx + r * .4} ${hom} L${cx + r * .34} ${cy + r * .6} Z" fill="${sombra(piel, .14)}"/>`;
+  s += `<ellipse cx="${cx}" cy="${cy}" rx="${r * .96}" ry="${r * 1.06}" fill="${piel}"/>`;
   s += pelo(p.cab, cx, cy, r, pelC, false);
   if (p.incl === 'gafas') s += `<path d="M${cx - r * .2} ${cy + 1} h${r + .6}" stroke="${NAVY}" stroke-width="1.1"/><rect x="${cx + r * .1}" y="${cy - .8}" width="${r * .62}" height="${r * .42}" rx="1.2" fill="none" stroke="${NAVY}" stroke-width="1.1"/>`;
   s += barba(p, cx, cy, r, pelC) + acces(p, cx, cy, r, hom, sw, aw, manoY, pelC);
@@ -176,8 +193,8 @@ function mascota(m) {
   if (m.tipo === 'gato') {
     s = piso(36, 44, 18);
     s += `<path d="M20 28 Q8 26 9 12 Q9.5 8 12 9" fill="none" stroke="${osc}" stroke-width="3" stroke-linecap="round"/>`;
-    s += [22, 27, 41, 46].map((x, i) => `<path d="M${x} 30 V42" stroke="${i % 2 ? osc : c}" stroke-width="3.4" stroke-linecap="round"/>`).join('');
-    s += `<rect x="18" y="20" width="32" height="13" rx="6.5" fill="${c}"${b}/>` + manchas(m.col, [20, 20, 48, 32]);
+    s += [22, 27, 41, 46].map((x, i) => `<path d="M${x - 1.8} 29 L${x + 1.8} 29 L${x + 1.2} 41.5 Q${x + 3} 41.8 ${x + 2.8} 43.2 H${x - 1.4} Q${x - 1.7} 41.5 ${x - 1.2} 41.5 Z" fill="${i % 2 ? osc : c}"/>`).join('');
+    s += `<path d="M18 27 Q17 20 24 20 H43 Q50 19 50.5 25 Q51 32.5 45 33 Q34 31.5 23 33 Q18 33 18 27 Z" fill="${c}"${b}/>` + manchas(m.col, [20, 20, 48, 32]);
     s += `<path d="M46 12 L47.5 3.5 L52 9 H55 L59.5 3.5 L61 12 Q61 22 53.5 22 Q46 22 46 12 Z" fill="${c}"${b}/>`;
     s += `<circle cx="57.5" cy="13" r="1" fill="${NAVY}"/>`;
   } else if (m.tipo === 'loro') {
@@ -198,8 +215,8 @@ function mascota(m) {
   } else {
     s = piso(36, 44, 20);
     s += `<path d="M17 21 Q10 17 11 8" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round"${b ? ` stroke-opacity="1"` : ''}/>`;
-    s += [20, 26, 42, 48].map((x, i) => `<path d="M${x} 28 V41" stroke="${i % 2 ? osc : c}" stroke-width="4.6" stroke-linecap="round"/>`).join('');
-    s += `<rect x="15" y="17" width="38" height="15" rx="7.5" fill="${c}"${b}/>` + manchas(m.col, [17, 17, 51, 31]);
+    s += [20, 26, 42, 48].map((x, i) => `<path d="M${x - 2.4} 27 L${x + 2.4} 27 L${x + 1.6} 41 Q${x + 3.6} 41.4 ${x + 3.4} 43 H${x - 1.8} Q${x - 2.2} 41 ${x - 1.6} 41 Z" fill="${i % 2 ? osc : c}"/>`).join('');
+    s += `<path d="M16 24 Q15 17 23 17 H45 Q53 16.5 54 23 Q55 30.5 48 31.5 Q40 30 33 31 Q26 32.5 21 31.5 Q16 30.5 16 24 Z" fill="${c}"${b}/>` + manchas(m.col, [17, 17, 51, 31]);
     s += `<path d="M47 20 Q46 9 54 7.5 Q61 7 62 13 L67 14.5 Q69 15.5 68 18 Q67 21 63 21 L55 22 Q48 23 47 20Z" fill="${c}"${b}/>`;
     s += `<path d="M51 8.5 Q47 11 48.5 19 Q53 16 54 9.5Z" fill="${osc}"/>`;
     s += `<circle cx="68" cy="15.6" r="1.4" fill="${NAVY}"/><circle cx="58.5" cy="12.5" r="1" fill="${NAVY}"/>`;
@@ -219,7 +236,8 @@ const TIPOS = {
 };
 const H = 66, PISO = 63;
 function rueda(x, y, r) {
-  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${NAVY}"/><circle cx="${x}" cy="${y}" r="${r * .5}" fill="#C9D0E4"/><circle cx="${x}" cy="${y}" r="${r * .17}" fill="${NAVY}"/>`;
+  const radios = [0, 1, 2, 3, 4].map(i => { const a = i * 1.2566 - 1.57; return `M${x} ${y} L${x + Math.cos(a) * r * .55} ${y + Math.sin(a) * r * .55}`; }).join(" ");
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${NAVY}"/><circle cx="${x}" cy="${y}" r="${r * .62}" fill="#C9D0E4"/><circle cx="${x}" cy="${y}" r="${r * .62}" fill="none" stroke="${NAVY}" stroke-opacity=".25" stroke-width=".8"/><path d="${radios}" stroke="#8C95B5" stroke-width="${r * .16}" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="${r * .2}" fill="${NAVY}"/>`;
 }
 function carro(d, color, pas) {
   const {W, cinto, techo, cab0, cab1, inclT, inclD, ruedas, r, frente, cola, paneles, caja} = d;
@@ -228,14 +246,17 @@ function carro(d, color, pas) {
   const id = 'v' + (++uid);
   const [rw, fw] = ruedas, ra = r + 2.6;
   // carrocería con pasos de rueda
-  const fondo = `L${W - 4} ${base} H${fw + ra} A${ra} ${ra} 0 0 0 ${fw - ra} ${base} H${rw + ra} A${ra} ${ra} 0 0 0 ${rw - ra} ${base} H6`;
+  const fondo = `L${W - 3} ${base - 4} Q${W - 3} ${base} ${W - 8} ${base} H${fw + ra} A${ra} ${ra} 0 0 0 ${fw - ra} ${base} H${rw + ra} A${ra} ${ra} 0 0 0 ${rw - ra} ${base} H10 Q6 ${base} 6 ${base - 4}`;
   let cuerpo;
-  if (caja) cuerpo = `M6 ${base} V${cinto + 3} Q6 ${cinto} 9 ${cinto} H${cab0 - 2} V${cinto - 1} L${cab0} ${techo + 3} Q${cab0} ${techo} ${cab0 + 4} ${techo} H${cab1 - inclD - 3} Q${cab1 - inclD + 1} ${techo} ${cab1 - inclD + 3} ${techo + 3} L${cab1} ${cinto} H${W - frente} Q${W - 4} ${cinto + 1} ${W - 4} ${cinto + 9} ${fondo} Z`;
-  else cuerpo = `M6 ${base} V${cinto + 5} Q6 ${cinto} ${6 + cola} ${cinto} H${cab0} L${cab0 + inclT - 3} ${techo + 2} Q${cab0 + inclT} ${techo} ${cab0 + inclT + 4} ${techo} H${cab1 - inclD - 3} Q${cab1 - inclD + 1} ${techo} ${cab1 - inclD + 3} ${techo + 3} L${cab1} ${cinto} H${W - frente} Q${W - 4} ${cinto + 1} ${W - 4} ${cinto + 9} ${fondo} Z`;
+  if (caja) cuerpo = `M6 ${base - 4} V${cinto + 3} Q6 ${cinto} 9 ${cinto} H${cab0 - 2} V${cinto - 1} L${cab0} ${techo + 3} Q${cab0} ${techo} ${cab0 + 4} ${techo} Q${(cab0 + cab1) / 2} ${techo - 1.6} ${cab1 - inclD - 3} ${techo} Q${cab1 - inclD + 1} ${techo} ${cab1 - inclD + 3} ${techo + 3} Q${cab1 + 2} ${cinto - .5} ${cab1 + 6} ${cinto} L${W - frente} ${cinto + 2.2} Q${W - 3} ${cinto + 3} ${W - 3} ${cinto + 10} ${fondo} Z`;
+  else cuerpo = `M6 ${base - 4} V${cinto + 6} Q6 ${cinto + .5} ${6 + cola} ${cinto} H${cab0} L${cab0 + inclT - 3} ${techo + 2} Q${cab0 + inclT} ${techo} ${cab0 + inclT + 4} ${techo} Q${(cab0 + cab1) / 2} ${techo - 1.6} ${cab1 - inclD - 3} ${techo} Q${cab1 - inclD + 1} ${techo} ${cab1 - inclD + 3} ${techo + 3} Q${cab1 + 2} ${cinto - .5} ${cab1 + 6} ${cinto} L${W - frente} ${cinto + 2.2} Q${W - 3} ${cinto + 3} ${W - 3} ${cinto + 10} ${fondo} Z`;
   let s = piso(W / 2, PISO, W * .44);
   s += `<path d="${cuerpo}" fill="${color}"${borde(color)}/>`;
   // franja inferior más oscura
   s += `<path d="M6 ${base - 5} H${W - 4} V${base} H${fw + ra} A${ra} ${ra} 0 0 0 ${fw - ra} ${base} H${rw + ra} A${ra} ${ra} 0 0 0 ${rw - ra} ${base} H6Z" fill="${osc}" opacity=".55"/>`;
+  // línea de carácter (brillo) y parachoques
+  s += `<path d="M10 ${cinto + 8} Q${W / 2} ${cinto + 6.5} ${W - 8} ${cinto + 9}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/>`;
+  s += `<path d="M${W - 3.2} ${base - 9} H${W - 11} Q${W - 13} ${base - 9} ${W - 13} ${base - 7} V${base - 3}" fill="none" stroke="${osc}" stroke-width="2.4" stroke-linecap="round"/><path d="M6.2 ${base - 9} H12 Q14 ${base - 9} 14 ${base - 7} V${base - 3}" fill="none" stroke="${osc}" stroke-width="2.4" stroke-linecap="round"/>`;
   // vidrios
   const vy = techo + 3, vb = cinto - 1.5;
   const x0 = caja ? cab0 + 2.5 : cab0 + inclT * .3 + 3, x0t = caja ? cab0 + 3 : cab0 + inclT + 2;
