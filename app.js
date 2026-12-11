@@ -201,6 +201,7 @@ function pintarPasos() {
         <button class="btn prim ${uno ? 'copiar-grande' : ''}" data-copiar="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>${esc(p.btn)}</button>
         ${p.alt ? `<button class="btn linea" data-alt="${i}">${esc(p.alt[0])}</button>` : ''}
       </div>
+      <p class="paso-check"><span>Cuando salga la imagen, escribe <b>check</b> en el mismo chat. ChatGPT no puede revisarla en el mismo mensaje en que la dibuja.</span><button class="btn linea" data-check>Copiar check</button></p>
     </div>`).join('');
   if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit local)
 }
@@ -623,6 +624,7 @@ $('#afinar').addEventListener('click', e => {
 $('#pasos').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const pasos = M.pasos();
+  if ('check' in b.dataset) return copiar('check', 'Copiado. Pégalo en el chat cuando salga la imagen.');
   if (b.dataset.alt) { const p = pasos[+b.dataset.alt]; return copiar(p.alt[1](), 'Nombre copiado'); }
   const p = pasos[+b.dataset.copiar]; if (!p) return;
   const texto = M.promptDe(p);
