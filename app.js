@@ -161,6 +161,17 @@ function pintarLienzo() {
   const acc = g.html ? `<div class="accion" style="left:${x}%;height:${alto}%;${abajo}">${g.html}</div>` : '';
   L.innerHTML = fondo + zt + acc + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
   L.setAttribute('aria-label', `Vista previa: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
+  // en las vistas del carro las personas son parte del boceto: cada cabeza se puede tocar
+  if (cab) {
+    const np = S.pz.p ? S.n : 0;
+    L.querySelectorAll('.boceto .cabeza').forEach(g => {
+      const i = +g.dataset.i, ir = i < np ? 'p' + i : (i - np < S.pets.length ? 'm' + (i - np) : '');
+      if (!ir) return g.remove();
+      g.classList.add('fg'); g.dataset.ir = ir;
+      g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0');
+      g.setAttribute('aria-label', ir[0] === 'p' ? 'Persona ' + (i + 1) + ': tocar para editar o quitar' : S.pets[i - np].tipo + ': tocar para editar o quitar');
+    });
+  }
   if (typeof marcarSel === 'function' && selPz) requestAnimationFrame(marcarSel);
   const fo = M.FONDOS[S.fondo];
   $('#pie').textContent = S.fam === 'spot'

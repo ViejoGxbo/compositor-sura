@@ -472,3 +472,10 @@ button,.ficha,.op{transition:transform .1s,background-color .15s,border-color .1
 .ex-subir:focus-within{outline:2px solid #0332C6;outline-offset:2px}
 .fondos .ph-blanco{background:#fff;border:1.5px dashed #8089C4;box-sizing:border-box;position:relative}
 .fondos .ph-blanco::after{content:"";position:absolute;left:50%;bottom:22%;width:22%;height:6%;transform:translateX(-50%);border-radius:50%;background:#D9DEF2}
+
+/* cabezas tocables en las vistas del carro */
+.boceto .toque{stroke:none;fill:transparent;pointer-events:all}
+.lienzo .boceto .cabeza.fg{cursor:pointer;outline:none}
+.lienzo .boceto .cabeza.fg:hover circle:not(.toque),.lienzo .boceto .cabeza.fg:focus-visible circle:not(.toque){stroke-opacity:1;stroke-width:2}
+.lienzo .boceto .cabeza.selPz *:not(.toque){stroke:#E2E92D;stroke-opacity:1;stroke-width:2.4}
+.lienzo .boceto .cabeza.selPz .toque{fill:rgba(226,233,45,.12)}

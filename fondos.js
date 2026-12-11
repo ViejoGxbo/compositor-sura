@@ -120,8 +120,8 @@ const D = {
     // volante
     s += `<path d="M34 100 Q34 72 62 72 Q86 72 88 96"/>`;
     // asientos delanteros con las cabezas de las personas, vistos desde atrás
-    s += `<circle cx="34" cy="50" r="13"/><path d="M8 100 V70 Q8 60 22 60 H46 Q60 60 60 70 V100"/><path class="fino" d="M22 60 V54 M46 60 V54"/>`;
-    s += `<circle cx="166" cy="50" r="13"/><path d="M140 100 V70 Q140 60 154 60 H178 Q192 60 192 70 V100"/><path class="fino" d="M154 60 V54 M178 60 V54"/>`;
+    s += `<g class="cabeza" data-i="0"><circle class="toque" cx="34" cy="56" r="22"/><circle cx="34" cy="50" r="13"/></g><path d="M8 100 V70 Q8 60 22 60 H46 Q60 60 60 70 V100"/><path class="fino" d="M22 60 V54 M46 60 V54"/>`;
+    s += `<g class="cabeza" data-i="1"><circle class="toque" cx="166" cy="56" r="22"/><circle cx="166" cy="50" r="13"/></g><path d="M140 100 V70 Q140 60 154 60 H178 Q192 60 192 70 V100"/><path class="fino" d="M154 60 V54 M178 60 V54"/>`;
     return s;
   }
 };
@@ -153,7 +153,7 @@ function frente(o = {}) {
   const paso = wb * .86 / n, rr = Math.min(5.5, paso * .3);
   for (let i = 0; i < n; i++) {
     const hx = r(cx - wb * .43 + paso * (i + .5)), atras = n > 2 && i > 0 && i < n - 1, hy = r(yb - 9 - (atras ? 3 : 0));
-    s += `<circle cx="${hx}" cy="${hy}" r="${r(rr * (atras ? .85 : 1))}"/><path class="fino" d="M${r(hx - rr * 1.6)} ${yb - 1} Q${hx} ${r(hy + rr * 1.3)} ${r(hx + rr * 1.6)} ${yb - 1}"/>`;
+    s += `<g class="cabeza" data-i="${i}"><circle class="toque" cx="${hx}" cy="${hy}" r="${r(rr * 1.6)}"/><circle cx="${hx}" cy="${hy}" r="${r(rr * (atras ? .85 : 1))}"/><path class="fino" d="M${r(hx - rr * 1.6)} ${yb - 1} Q${hx} ${r(hy + rr * 1.3)} ${r(hx + rr * 1.6)} ${yb - 1}"/></g>`;
   }
   return {vb: W, s};
 }
@@ -178,8 +178,9 @@ function parabrisas(o = {}) {
   const pos = n === 1 ? [.72] : n === 2 ? [.27, .73] : n === 3 ? [.24, .5, .76] : [.2, .4, .6, .8];
   pos.forEach((p, i) => {
     const hx = r(x0 + cw * p), atras = n > 2 && i > 0 && i < n - 1, rr = atras ? 5 : 7, hy = r(atras ? 62 : 64);
-    s += `<circle cx="${hx}" cy="${hy}" r="${rr}"/>`;
+    s += `<g class="cabeza" data-i="${i}"><circle class="toque" cx="${hx}" cy="${r(hy + 6)}" r="${rr * 2}"/><circle cx="${hx}" cy="${hy}" r="${rr}"/>`;
     if (!atras) s += `<path d="M${r(hx - 13)} ${yb - 2} Q${r(hx - 12)} ${r(hy + 10)} ${hx} ${r(hy + 10)} Q${r(hx + 12)} ${r(hy + 10)} ${r(hx + 13)} ${yb - 2}"/><path class="fino" d="M${r(hx - 9)} ${r(hy + 9)} L${r(hx + 6)} ${yb - 2}"/>`;
+    s += `</g>`;
   });
   // volante del conductor (lado derecho, como en la referencia)
   const vx = r(x0 + cw * pos[pos.length - 1]);
