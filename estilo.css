@@ -569,3 +569,29 @@ button,.ficha,.op{transition:transform .1s,background-color .15s,border-color .1
 .visor-crea:active .vc-cuadro{transform:scale(.97)}
 @media (max-width:420px){.crea-rejilla{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.crea-azar svg,.vc-cuadro{transition:none}.visor-crea:active .vc-cuadro{transform:none}}
+/* tablero: la toma creativa y la luz se ven */
+.lienzo .escena{position:absolute;inset:0;transform-origin:50% 70%;transition:transform .45s cubic-bezier(.3,.7,.2,1),border-radius .45s,clip-path .45s}
+.lienzo .efecto{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.escena.t-c_inclinada{transform:rotate(-7deg) scale(1.18)}
+.escena.t-c_contra{transform:perspective(700px) rotateX(-16deg) scale(1.08);transform-origin:50% 100%}
+.escena.t-c_picado{transform:perspective(700px) rotateX(20deg) scale(1.06);transform-origin:50% 0}
+.escena.t-c_cenital{transform:perspective(600px) rotateX(48deg) scale(.95)}
+.escena.t-c_isometrica{transform:scale(.62) rotateX(52deg) rotateZ(-38deg);transform-origin:50% 50%}
+.escena.t-c_isometrica .reticula-bp{outline:1.5px solid rgba(255,255,255,.7)}
+.escena.t-c_ojopez{border-radius:50%/46%;overflow:hidden;transform:scale(1.06);outline:1.5px solid rgba(255,255,255,.55);outline-offset:-1.5px}
+.escena.t-c_ojopez .accion{scale:1.18;transform-origin:50% 100%}
+.escena.t-c_planeta .boceto-c,.escena.t-c_planeta .mancha{clip-path:ellipse(46% 60% at 50% 118%)}
+.escena.t-c_velocidad .accion{transform:translateX(-50%) skewX(-8deg)}
+.escena.t-c_velocidad .boceto-c,.escena.t-c_velocidad .mancha{filter:blur(0);transform:scaleX(1.15)}
+.escena.t-c_contraluz::before{content:"";position:absolute;left:50%;bottom:18%;width:44%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:rgba(255,255,255,.22);box-shadow:0 0 0 10px rgba(255,255,255,.08)}
+.escena.t-c_contraluz .accion:not(.sombra-luz){filter:brightness(.35) saturate(2)}
+.sombra-luz{pointer-events:none;opacity:.38;filter:brightness(0);transform-origin:50% 100%;transition:none}
+.sombra-luz.a-der{transform:translateX(-50%) scaleY(-.32) skewX(-52deg)}
+.sombra-luz.a-izq{transform:translateX(-50%) scaleY(-.32) skewX(52deg)}
+.sombra-luz.larga.a-der{transform:translateX(-50%) scaleY(-.5) skewX(-64deg)}
+.sombra-luz.larga.a-izq{transform:translateX(-50%) scaleY(-.5) skewX(64deg)}
+.sombra-luz.fuerte{opacity:.55}
+.sol-bp{position:absolute;top:9%;width:7%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;pointer-events:none;box-shadow:0 0 0 5px rgba(255,255,255,.14)}
+.sol-bp.izq{left:7%}.sol-bp.der{right:7%}.sol-bp.detras{left:50%;top:auto;bottom:30%;transform:translateX(-50%);width:12%}
+.sol-bp.luna{border-color:transparent;box-shadow:inset -6px 2px 0 0 #fff}
+@media (prefers-reduced-motion:reduce){.lienzo .escena{transition:none}}

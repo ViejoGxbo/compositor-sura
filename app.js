@@ -47,6 +47,12 @@ const CREATIVAS = {
   c_radial:     ['zoom radial', 'Líneas que salen del centro: foco total en la acción.', 'ZOOM RADIAL: líneas finas azul marino y franjas planas salen desde el centro hacia los bordes, como un estallido, y llevan la mirada a la acción, que está nítida en el centro. Nada borroso: el efecto se dibuja con líneas y color plano.']
 };
 Object.assign(TOMAS, CREATIVAS);
+// ── Luz y sombra: integra las figuras con la luz del ambiente, siempre en formas planas ──
+const LUZ = {
+  '':        ['plana, como el banco', 'Color plano con una sombra suave bajo los pies. Lo más fiel al banco.'],
+  integrada: ['integrada al ambiente', 'Sombras proyectadas y un lado con luz, según el cielo y el lugar.'],
+  marcada:   ['con contraste', 'Sol fuerte: sombras largas y planos de sombra más marcados.']
+};
 const creativasDisp = () => Object.keys(CREATIVAS).filter(k => (k !== 'c_mascota' || (S.pz.p && S.pets.length)) && (k !== 'c_retrovisor' || S.pz.v));
 function creaIco(k) {
   const fig = (x, y, s = 1) => `<circle cx="${x}" cy="${y}" r="${2.6 * s}" fill="currentColor"/><path d="M${x - 2.4 * s} ${y + 12 * s} V${y + 4 * s} H${x + 2.4 * s} V${y + 12 * s}" fill="currentColor"/>`;
@@ -126,6 +132,7 @@ function pintarFrase() {
   h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', CIELO_T[S.cielo])}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
   h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
   if (S.fam !== 'spot') h += `La toma es ${ficha('toma', TOMAS[F.toma || ''][0])}. `;
+  h += `La luz es ${ficha('luz', LUZ[F.luz || ''][0])}. `;
   if (S.pz.p) h += `Se siente ${ficha('emo', emoTxt())}. `;
   h += F.texto ? `El texto va ${ficha('texto', TXT_T[F.texto], choque ? 'alerta' : '')} y la acción, ${ficha('libre', LIB_T[F.libre], choque ? 'alerta' : '')}. `
                : `Va ${ficha('texto', 'sin espacio para texto')} y la acción, ${ficha('libre', LIB_T[F.libre])}. `;
@@ -186,6 +193,29 @@ function entrarFrente() {
   S.pets.forEach(m => { m.donde = 'sentado con arnés'; });
   if (!/viaj|manej|conduc|paseo|cant|\ben (el|su) carro\b/.test(F.acc || '')) F.acc = S.fondo === 'parabrisas' ? (S.n === 1 ? 'una persona canta mientras maneja su carro' : 'dos amigos cantan felices mientras viajan en el carro') : (S.n >= 3 ? 'una familia sale de paseo en su carro' : S.n === 2 ? 'una pareja sale de paseo en su carro' : 'una persona sale de paseo en su carro');
 }
+// dibujo de cada toma creativa sobre el tablero (viewBox 0–100, líneas blancas)
+function efectoToma(k, x) {
+  const sv = (d, cls = '') => `<svg class="efecto ${cls}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${d}</svg>`;
+  const L = 'fill="none" stroke="#fff" vector-effect="non-scaling-stroke"';
+  const ray = (n, cx, cy, r0, r1) => Array.from({length: n}, (_, i) => { const a = i / n * Math.PI * 2; return `M${(cx + Math.cos(a) * r0).toFixed(1)} ${(cy + Math.sin(a) * r0).toFixed(1)} L${(cx + Math.cos(a) * r1).toFixed(1)} ${(cy + Math.sin(a) * r1).toFixed(1)}`; }).join(' ');
+  switch (k) {
+    case 'c_ojopez': return {frente: sv(`<path d="M-5 70 Q50 30 105 70 M-5 86 Q50 52 105 86 M14 -5 Q-6 50 14 105 M86 -5 Q106 50 86 105" ${L} stroke-width="1.2" stroke-dasharray="4 4" opacity=".7"/>`, 'burbuja')};
+    case 'c_velocidad': { const a = Math.max(4, x - 30); return {atras: sv(`<path d="M${a - 26} 52 H${a} M${a - 34} 60 H${a + 4} M${a - 22} 68 H${a + 2} M${a - 30} 76 H${a} M${a - 18} 84 H${a + 4}" ${L} stroke-width="2" stroke-linecap="round" opacity=".85"/>`)}; }
+    case 'c_radial': return {atras: sv(`<path d="${ray(28, x, 62, 14, 90)}" ${L} stroke-width="1" opacity=".55"/>`)};
+    case 'c_angular': return {atras: sv(`<path d="M${x} 60 L-5 105 M${x} 60 L105 105 M${x} 60 L-5 -5 M${x} 60 L105 -5" ${L} stroke-width="1" stroke-dasharray="3 4" opacity=".7"/>`)};
+    case 'c_contraluz': return {};
+    case 'c_planeta': return {atras: sv(`<ellipse cx="50" cy="118" rx="44" ry="62" ${L} stroke-width="1.5"/><ellipse cx="50" cy="118" rx="36" ry="52" ${L} stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>`)};
+    case 'c_marco': return {frente: sv('<path d="M0 0 H100 V100 H0Z M13 12 V90 H87 V12Z" fill="#fff" fill-rule="evenodd" opacity=".28"/><path d="M13 12 V90 H87 V12Z" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>')};
+    case 'c_retrovisor': return {frente: sv('<path d="M0 0 H100 V100 H0Z M22 18 H78 Q92 18 92 50 Q92 82 78 82 H22 Q8 82 8 50 Q8 18 22 18Z" fill="#fff" fill-rule="evenodd" opacity=".3"/><path d="M22 18 H78 Q92 18 92 50 Q92 82 78 82 H22 Q8 82 8 50 Q8 18 22 18Z" fill="none" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/>')};
+    case 'c_hombro': return {frente: sv('<path d="M-4 104 Q-2 62 14 60 Q8 52 10 42 Q14 28 26 30 Q38 32 36 46 Q34 56 28 60 Q44 64 46 104Z" fill="#fff" opacity=".42"/>')};
+    case 'c_capas': return {frente: sv('<rect x="2" y="34" width="22" height="72" rx="5" fill="#fff" opacity=".42"/><path d="M7 34 V26 H19 V34" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke" opacity=".6"/>')};
+    case 'c_forzada': return {frente: sv('<circle cx="18" cy="42" r="12" fill="none" stroke="#fff" stroke-width="5" vector-effect="non-scaling-stroke" opacity=".55"/><path d="M26 52 L40 70 M34 62 L39 58 M37 66 L42 62" stroke="#fff" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" opacity=".55"/>')};
+    case 'c_ras': return {frente: sv('<path d="M-2 102 Q4 66 9 102 Q14 58 20 102 Q25 74 30 102 Q36 62 41 102 Q46 80 50 102 M60 102 Q66 70 71 102 Q77 60 83 102 Q88 76 93 102 Q98 64 104 102" fill="#fff" opacity=".42"/>')};
+    case 'c_friso': return {frente: sv('<path d="M0 22 H100 M0 88 H100" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" opacity=".7"/>')};
+    case 'c_cenital': return {frente: sv('<circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="3 5" opacity=".5"/><path d="M50 4 V14 M50 86 V96 M4 50 H14 M86 50 H96" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>')};
+    default: return {};
+  }
+}
 function pintarLienzo() {
   const [w, h] = AR[F.fmt];
   const L = $('#lienzo');
@@ -216,7 +246,13 @@ function pintarLienzo() {
   const x = CORTA.test(tm) ? POS[F.libre] : Math.min(100 - medio - 4, Math.max(medio + 4, POS[F.libre]));
   const abajo = TAM[tm] && TAM[tm][1] ? `bottom:${-(alto * TAM[tm][1]).toFixed(1)}%;` : '';
   const acc = g.html ? `<div class="accion" style="left:${x}%;height:${alto}%;${abajo}">${g.html}</div>` : '';
-  L.innerHTML = fondo + zt + acc + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
+  // la toma creativa y la luz también se ven en el tablero
+  const lz = S.fam === 'spot' ? '' : (F.luz || '');
+  const izqLuz = /izquierda/.test(F.libre || '');
+  const sombra = (F.luz || '') && g.html ? `<div class="accion sombra-luz ${izqLuz ? 'a-izq' : 'a-der'}${F.luz === 'marcada' ? ' fuerte' : ''}${S.cielo === 'atardecer' || tm === 'c_contraluz' ? ' larga' : ''}" aria-hidden="true" style="left:${x}%;height:${alto}%;${abajo}">${g.html.replace(/ data-ir="[^"]*"/g, '').replace(/ (role|tabindex|aria-label)="[^"]*"/g, '').replace(/class="fg/g, 'class="fg-sombra')}</div>` : '';
+  const sol = lz ? `<span class="sol-bp ${tm === 'c_contraluz' ? 'detras' : izqLuz ? 'der' : 'izq'}${S.cielo === 'noche' ? ' luna' : ''}" aria-hidden="true"></span>` : '';
+  const ef = CREATIVAS[tm] ? efectoToma(tm, x) : '';
+  L.innerHTML = `<div class="escena t-${tm || 'normal'}">${fondo}${ef.atras || ''}${sol}${sombra}${acc}${ef.frente || ''}</div>` + zt + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
   L.setAttribute('aria-label', `Vista previa: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
   // en las vistas del carro las personas son parte del boceto: cada cabeza se puede tocar
   if (cab) {
@@ -521,6 +557,7 @@ function contenidoPop(k) {
     case 'texto': return `<h4>Espacio para el texto</h4><div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
     case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, (F.toma || '') === v, cap(t), d, tomaIco(v))).join('')}</div>
       ${creaSeccion()}`;
+    case 'luz': return `<h4>Luz y sombra</h4><div class="ops">${Object.entries(LUZ).map(([v, [t, d]]) => op('set-luz', v, (F.luz || '') === v, cap(t), d, luzIco(v))).join('')}</div><p class="nota">Siempre en formas planas, como el banco: nada de brillos, degradados de render ni sombras en la cara.</p>`;
     case 'libre': return `<h4>¿Dónde va la acción?</h4><div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
     case 'fmt': return `<h4>Formato</h4><div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
   }
@@ -638,6 +675,7 @@ pop.addEventListener('click', e => {
   if (d.setLibre) return cambio(() => { F.libre = d.setLibre; });
   if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
   if ('setToma' in d) return cambio(() => { F.toma = d.setToma; });
+  if ('setLuz' in d) return cambio(() => { F.luz = d.setLuz; });
   if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== F.toma); return cambio(() => { F.toma = l[Math.floor(Math.random() * l.length)]; }); }
 });
 let tAcc;
@@ -882,6 +920,52 @@ const COLOCAR = `CÓMO COLOCAR LOS ELEMENTOS:
 - Lo cercano tapa lo lejano y nada tapa una cara. Sombras planas hacia el mismo lado. Nada pegado al borde.`;
 const COLOCAR_SPOT = 'CÓMO COLOCAR LOS ELEMENTOS: escala real entre personas, animales y vehículo; las personas se miran entre ellas o miran lo que hacen; solo una sombra plana de color bajo pies y llantas; mucho aire alrededor y nada cortado.';
 const COLOCAR_CERCA = 'CÓMO COLOCAR LOS ELEMENTOS: las caras de los ocupantes son lo principal y nada las tapa; el cinturón cruzado en diagonal en cada uno. Aquí SÍ se permite cortar el carro y a las personas por los bordes.';
+function luzIco(v) {
+  const sol = '<circle cx="34" cy="8" r="4" fill="currentColor"/>';
+  const fig = '<circle cx="16" cy="9" r="3" fill="currentColor"/><rect x="13" y="13" width="6" height="11" rx="2" fill="currentColor"/>';
+  const d = v === '' ? '<ellipse cx="16" cy="25" rx="7" ry="1.6" fill="currentColor" opacity=".45"/>'
+    : v === 'integrada' ? `${sol}<path d="M13 24 L4 27 L11 27 L19 24Z" fill="currentColor" opacity=".45"/><rect x="16" y="13" width="3" height="11" fill="currentColor" opacity=".45"/>`
+    : `${sol}<path d="M13 24 L-1 28 L9 28 L19 24Z" fill="currentColor" opacity=".7"/><rect x="16" y="13" width="3" height="11" fill="currentColor" opacity=".7"/><rect x="24" y="14" width="7" height="10" fill="currentColor" opacity=".7"/>`;
+  return `<svg viewBox="0 0 44 30" aria-hidden="true"><path d="M2 24 H42" stroke="currentColor" stroke-width="1"/>${fig}${d}</svg>`;
+}
+function luzBloque() {
+  const nivel = F.luz || '';
+  if (!nivel) return '';
+  const fuerte = nivel === 'marcada', spot = S.fam === 'spot', fondo = S.fondo, cielo = S.cielo;
+  // la luz entra por el lado contrario a la acción, salvo en contraluz
+  const lado = /izquierda/.test(F.libre || '') ? 'la derecha' : 'la izquierda', otro = lado === 'la derecha' ? 'la izquierda' : 'la derecha';
+  const contraluz = F.toma === 'c_contraluz';
+  let fuente;
+  if (spot) fuente = `luz de estudio desde ${lado} y arriba`;
+  else if (fondo === 'cabina' || fondo === 'parabrisas') fuente = cielo === 'noche' ? 'la luz de la calle y del tablero entra por el parabrisas' : 'la luz del día entra por el parabrisas y las ventanas';
+  else if (fondo === 'interior') fuente = `la luz entra por una ventana a ${lado}`;
+  else if (contraluz) fuente = 'el sol está detrás de la acción, frente a la cámara';
+  else if (cielo === 'atardecer') fuente = `sol bajo desde ${lado}, cálido`;
+  else if (cielo === 'noche') fuente = 'faroles, ventanas encendidas y faros del vehículo';
+  else if (cielo === 'blanco') fuente = `luz suave y difusa desde ${lado}`;
+  else fuente = `sol alto desde ${lado}`;
+  const largo = contraluz ? 'hacia la cámara' : `hacia ${otro}`;
+  const sombras = spot
+    ? `una sola sombra plana bajo los pies (y bajo las llantas o la mascota), alargada ${largo}${fuerte ? ', bien definida' : ''}; sin piso ni escenario`
+    : cielo === 'noche' && !/^(cabina|parabrisas|interior)$/.test(fondo)
+      ? `charcos de luz plana en crema o amarillo lima pálido bajo los faroles y delante de los faros; personas y vehículo con su lado iluminado y su sombra plana ${largo}; el resto del ambiente en índigo`
+      : `cada persona, mascota, vehículo, árbol y edificio proyecta su sombra plana sobre el piso ${largo}${cielo === 'atardecer' || contraluz || fuerte ? ', larga' : ', corta'}; los edificios y árboles dan sombra plana sobre la calle o el pasto, y si una persona queda dentro de esa sombra, su ropa toma el tono de sombra`;
+  const volumen = `en ropa, carrocería, edificios y árboles, el lado que mira a la luz va en su color y el lado contrario lleva un solo plano de sombra con borde limpio${fuerte ? ', más oscuro y con más contraste' : ''}`;
+  const borde = cielo === 'atardecer' || contraluz ? ' Un filo cálido plano en coral o crema marca el borde que mira al sol.' : '';
+  return `LUZ Y SOMBRA (integra la escena con la luz del ambiente): ${fuente}. Sombras: ${sombras}. Volumen: ${volumen}.${borde} Todo en formas planas de color con borde limpio, como el resto de la ilustración: sombras en lavanda #8089C4 o índigo #28318C con algo de transparencia, nunca negro ni gris; sin degradados de render, desenfoque, brillos, halos ni destellos. Las caras y la piel siguen en un solo color plano, sin sombras. Todas las sombras van hacia el mismo lado.`;
+}
+function luzPrompt(p, t) {
+  if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '') || !F.luz) return t;
+  const b = luzBloque();
+  if (!b) return t;
+  // lo que hoy dice "solo color plano" ahora deja entrar las sombras planas
+  t = t.replace(/carrocería y vidrios en un solo color plano, sin reflejos ni brillos/g, 'carrocería y vidrios en color plano, con un plano de sombra del lado contrario a la luz, sin reflejos ni brillos')
+       .replace(/Vidrios, carrocerías y superficies en un solo color plano, sin brillos, reflejos ni destellos\./g, 'Vidrios, carrocerías y superficies en color plano con sus sombras planas (ver LUZ Y SOMBRA), sin brillos, reflejos ni destellos.')
+       .replace(/Sin brillos, reflejos, halos ni iluminación cinematográfica\./g, 'Sin brillos, reflejos, halos ni iluminación cinematográfica: la luz y la sombra van solo como formas planas (ver LUZ Y SOMBRA).');
+  // el bloque va justo antes de ACABADO (o al final si no hay ACABADO)
+  return /\nACABADO:/.test(t) ? t.replace(/\nACABADO:/, `\n${b}\n\nACABADO:`) : t + '\n\n' + b;
+}
+
 function pulirPrompt(p, t) {
   if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
   const spot = S.fam === 'spot', cerca = !spot && CERCA.test(S.fondo), pegado = cerca && /^(parabrisas|cabina)$/.test(S.fondo);
@@ -916,7 +1000,7 @@ function pulirPrompt(p, t) {
   t = cab ? cab[0] + ini + t.slice(cab[0].length) : ini + t;
   return t.replace(/\n{3,}/g, '\n\n');
 }
-{ const base = M.promptDe; M.promptDe = p => pulirPrompt(p, ajustarPrompt(p, base(p))); pintar(); }
+{ const base = M.promptDe; M.promptDe = p => luzPrompt(p, pulirPrompt(p, ajustarPrompt(p, base(p)))); pintar(); }
 
 /* ---------- la vista previa reacciona al clic ---------- */
 function saltar(el) { el.classList.remove('salta'); void el.offsetWidth; el.classList.add('salta'); }
