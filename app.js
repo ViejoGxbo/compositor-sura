@@ -22,7 +22,7 @@ const TOMAS = {
   pp:  ['primer plano', 'Cara y hombros, muy cerca.', 'PRIMER PLANO: cara y hombros de la persona principal, ocupando gran parte de la altura; el fondo se reduce a pocas formas planas y simples.'],
   pd:  ['plano detalle', 'Manos u objeto, muy de cerca.', 'PLANO DETALLE: muy de cerca sobre las manos o el objeto de la acción; las personas no se ven completas.']
 };
-const CORTA = /^(pa|pm|pp|pd|c_ras|c_hombro|c_capas|c_mascota)$/;
+const CORTA = /^(pa|pm|pp|pd|c_ras|c_hombro|c_capas|c_mascota|c_angular|c_retrovisor)$/;
 /* Tomas creativas: ángulos y encuadres que rompen la toma de siempre (se guardan en F.toma con prefijo c_) */
 const CREATIVAS = {
   c_contra:  ['desde abajo', 'La cámara mira hacia arriba: se ven imponentes contra el cielo.', 'CONTRAPICADO: la cámara está baja, a la altura de las rodillas, mirando hacia arriba; las personas y el vehículo se ven grandes contra un cielo amplio que ocupa buena parte del cuadro y el horizonte queda muy bajo. Proporciones reales, sin deformar.'],
@@ -34,10 +34,20 @@ const CREATIVAS = {
   c_aire:    ['pequeño con mucho aire', 'Personas en un tercio y mucho espacio libre.', 'MUCHO AIRE: las personas y el vehículo son pequeños (10 a 15 % de la altura) y van en un tercio del cuadro; el resto es un fondo amplio y sencillo (cielo, mar o campo) que da calma.'],
   c_capas:   ['objeto en primer plano', 'Un objeto grande adelante y la acción detrás.', 'CAPAS: en primer plano, grande y cortado por un borde lateral, un objeto que cuenta la historia (una maleta, una planta, un casco o la casa de la mascota); la acción ocurre detrás, en plano general. El objeto no tapa ninguna cara.'],
   c_friso:   ['de perfil, tipo friso', 'Escena vista de lado, como una franja.', 'FRISO LATERAL: vista completamente de perfil, sin perspectiva fuerte; personas y vehículo alineados sobre la misma línea de piso, como una franja horizontal, con el fondo en capas planas paralelas.'],
-  c_mascota: ['a la altura de la mascota', 'La cámara baja a los ojos del perro o el gato.', 'PUNTO DE VISTA DE LA MASCOTA: la cámara está a la altura de los ojos de la mascota; ella se ve grande en primer plano y las personas se ven desde abajo, completas o cortadas a la altura del pecho.']
+  c_mascota: ['a la altura de la mascota', 'La cámara baja a los ojos del perro o el gato.', 'PUNTO DE VISTA DE LA MASCOTA: la cámara está a la altura de los ojos de la mascota; ella se ve grande en primer plano y las personas se ven desde abajo, completas o cortadas a la altura del pecho.'],
+  c_ojopez:     ['ojo de pez', 'Todo curvo y envolvente, como un lente redondo.', 'OJO DE PEZ: lente muy gran angular; el horizonte y las líneas rectas (calle, casas, postes) se curvan como una burbuja alrededor del centro, y lo que está en el centro (la acción) se ve más grande. La curva va en el dibujo, con color plano y línea fina, sin efectos de lente, brillos ni viñeta oscura. Las personas mantienen proporciones adultas aunque estén cerca del centro.'],
+  c_velocidad:  ['velocidad', 'Líneas de movimiento: todo se ve rápido.', 'VELOCIDAD: la escena transmite movimiento rápido; detrás del vehículo o de las personas, líneas finas azul marino horizontales y paralelas (líneas de velocidad), el fondo se alarga en franjas planas de color, y el pelo, la ropa y las hojas se mueven en la misma dirección. Nada borroso ni con desenfoque: el movimiento se dibuja con líneas y formas planas. El sujeto mira hacia el espacio libre del cuadro.'],
+  c_inclinada:  ['inclinada', 'El cuadro va ladeado: más energía y dinamismo.', 'TOMA INCLINADA: el horizonte y todo el cuadro van inclinados unos 12 grados (plano holandés), lo que da energía y movimiento; personas y vehículo siguen apoyados en su piso inclinado, sin caerse ni deformarse.'],
+  c_angular:    ['gran angular cercano', 'Muy cerca y amplio: lo de adelante se ve enorme.', 'GRAN ANGULAR CERCANO: cámara muy cerca de la acción con un lente amplio; lo más cercano (una mano, la trompa del carro, la cara de la mascota) se ve grande y lo de atrás se aleja rápido, con líneas de fuga muy marcadas. Proporciones creíbles, sin caricatura.'],
+  c_forzada:    ['perspectiva forzada', 'Juego de tamaños: algo cercano parece gigante.', 'PERSPECTIVA FORZADA: un juego visual de escala; algo pequeño y muy cerca de la cámara (una llave, un casco, un carro de juguete, una mano) parece del mismo tamaño que las personas o el vehículo que están lejos, como si interactuaran. Todo en el mismo estilo plano del banco.'],
+  c_retrovisor: ['en el espejo retrovisor', 'La escena se ve dentro del espejo del carro.', 'EN EL ESPEJO RETROVISOR: en primer plano, grande y cortado por los bordes, el espejo lateral del carro; dentro del espejo, en un recorte limpio y en color plano (sin reflejos ni brillos), se ve la acción o las personas. Fuera del espejo, el fondo sencillo y más claro.'],
+  c_planeta:    ['planeta pequeño', 'El piso se vuelve un mundo redondo.', 'PLANETA PEQUEÑO: el piso se curva hasta formar un pequeño planeta redondo visto desde arriba, con casas, árboles y caminos alrededor del borde; las personas y el vehículo van sobre él, de pie y a escala con su mundo; el cielo rodea todo. Ilustración plana del banco, sin fotografía.'],
+  c_isometrica: ['isométrica', 'Vista en diagonal desde arriba, como una maqueta.', 'ISOMÉTRICA: vista en diagonal desde arriba, sin punto de fuga (líneas paralelas a 30 grados), como una maqueta o un diorama recortado; se ve el piso, el vehículo y las personas pequeños, con el escenario cortado en un bloque limpio.'],
+  c_contraluz:  ['contraluz', 'Siluetas oscuras contra un cielo brillante.', 'CONTRALUZ: el sol bajo detrás de la acción; personas, vehículo y árboles casi como siluetas planas de color índigo o azul marino, con muy pocos detalles internos, contra un cielo amplio en degradado cálido; sombras largas hacia la cámara. Sin halos ni destellos.'],
+  c_radial:     ['zoom radial', 'Líneas que salen del centro: foco total en la acción.', 'ZOOM RADIAL: líneas finas azul marino y franjas planas salen desde el centro hacia los bordes, como un estallido, y llevan la mirada a la acción, que está nítida en el centro. Nada borroso: el efecto se dibuja con líneas y color plano.']
 };
 Object.assign(TOMAS, CREATIVAS);
-const creativasDisp = () => Object.keys(CREATIVAS).filter(k => k !== 'c_mascota' || (S.pz.p && S.pets.length));
+const creativasDisp = () => Object.keys(CREATIVAS).filter(k => (k !== 'c_mascota' || (S.pz.p && S.pets.length)) && (k !== 'c_retrovisor' || S.pz.v));
 function creaIco(k) {
   const fig = (x, y, s = 1) => `<circle cx="${x}" cy="${y}" r="${2.6 * s}" fill="currentColor"/><path d="M${x - 2.4 * s} ${y + 12 * s} V${y + 4 * s} H${x + 2.4 * s} V${y + 12 * s}" fill="currentColor"/>`;
   const marco = '<rect x="2" y="2" width="40" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>';
@@ -51,7 +61,17 @@ function creaIco(k) {
     c_aire:    `<path d="M2 22 H42" stroke="currentColor" stroke-width="1"/>${fig(34, 15, .45)}`,
     c_capas:   `<rect x="2" y="9" width="11" height="19" rx="2" fill="currentColor" opacity=".55"/>${fig(26, 10, .8)}`,
     c_friso:   `<path d="M2 23 H42" stroke="currentColor" stroke-width="1.4"/>${fig(10, 11, .7)}${fig(17, 11, .7)}<rect x="23" y="14" width="15" height="7" rx="2" fill="currentColor"/>`,
-    c_mascota: `<ellipse cx="14" cy="21" rx="9" ry="5" fill="currentColor"/><circle cx="22" cy="16" r="4" fill="currentColor"/>${fig(33, 5, .7)}`
+    c_mascota: `<ellipse cx="14" cy="21" rx="9" ry="5" fill="currentColor"/><circle cx="22" cy="16" r="4" fill="currentColor"/>${fig(33, 5, .7)}`,
+    c_ojopez:     `<path d="M3 20 Q22 4 41 20" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 28 Q22 16 36 28" fill="none" stroke="currentColor" stroke-width="1"/>${fig(22, 9, .8)}`,
+    c_velocidad:  `<path d="M4 10 H14 M2 15 H16 M5 20 H15" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="19" y="12" width="19" height="8" rx="3" fill="currentColor"/><circle cx="23" cy="22" r="2.4" fill="currentColor"/><circle cx="34" cy="22" r="2.4" fill="currentColor"/>`,
+    c_inclinada:  `<path d="M3 24 L41 14" stroke="currentColor" stroke-width="1.4"/><g transform="rotate(-14 22 15)">${fig(18, 7, .8)}${fig(26, 7, .8)}</g>`,
+    c_angular:    `<path d="M22 14 L2 28 M22 14 L42 28 M22 14 L2 2 M22 14 L42 2" stroke="currentColor" stroke-width=".8" stroke-dasharray="2 2"/><circle cx="12" cy="22" r="6" fill="currentColor"/>${fig(28, 9, .45)}`,
+    c_forzada:    `${fig(30, 10, .5)}<circle cx="13" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M17 19 L23 25" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
+    c_retrovisor: `<rect x="7" y="6" width="30" height="18" rx="9" fill="none" stroke="currentColor" stroke-width="2"/>${fig(22, 9, .55)}`,
+    c_planeta:    `<circle cx="22" cy="19" r="8" fill="currentColor"/>${fig(22, 3, .4)}<path d="M12 12 l-3 -3 M32 12 l3 -3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+    c_isometrica: `<path d="M22 6 L38 14 L22 22 L6 14 Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 14 V18 L22 26 L38 18 V14" fill="none" stroke="currentColor" stroke-width="1"/><rect x="18" y="11" width="8" height="5" fill="currentColor"/>`,
+    c_contraluz:  `<circle cx="22" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2 22 H42" stroke="currentColor" stroke-width="1"/>${fig(16, 9, .8)}${fig(25, 10, .7)}`,
+    c_radial:     `<path d="M22 15 L3 3 M22 15 L41 3 M22 15 L3 27 M22 15 L41 27 M22 15 L2 15 M22 15 L42 15 M22 15 L22 2 M22 15 L22 28" stroke="currentColor" stroke-width=".8"/><circle cx="22" cy="15" r="5" fill="currentColor"/>`
   }[k] || '';
   return `<svg viewBox="0 0 44 30" aria-hidden="true">${marco}${d}</svg>`;
 }
@@ -188,7 +208,7 @@ function pintarLienzo() {
   const g = grupo(lista);
   // alto del grupo en % del lienzo, limitado para que quepa a lo ancho (máx. 86 %)
   const tm = S.fam === 'spot' ? '' : (F.toma || '');
-  const TAM = {c_aire: [14, 0], c_contra: [62, 0], c_ras: [34, 0], c_hombro: [80, .2], c_mascota: [60, 0], gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
+  const TAM = {c_planeta: [26, 0], c_isometrica: [26, 0], c_angular: [70, .1], c_aire: [14, 0], c_contra: [62, 0], c_ras: [34, 0], c_hombro: [80, .2], c_mascota: [60, 0], gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
   let alto = TAM[tm] ? TAM[tm][0] : (S.fam === 'spot' ? 52 : 44);
   const anchoPct = a => g.ancho * a * h / w;
   if (!CORTA.test(tm) && anchoPct(alto) > 86) alto = 86 * w / (g.ancho * h);
@@ -825,7 +845,7 @@ function ajustarPrompt(p, t) {
   if (typeof t !== 'string' || !p) return t;
   const id = p.id || '', final = id === 'r' || id === 'u';
   const tm = S.fam === 'spot' ? '' : (F.toma || '');
-  const toma = tm && !CERCA.test(S.fondo) ? `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}` : '';
+  const toma = tm && !CERCA.test(S.fondo) ? (CREATIVAS[tm] ? `TOMA CREATIVA (manda sobre cualquier otra indicación de distancia, perspectiva, encuadre o de "nada cortado"; mantiene el estilo plano del banco): ${TOMAS[tm][2]}` : `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}`) : '';
   const zona = F.texto && S.fam !== 'spot' ? `ESPACIO PARA TEXTO (obligatorio; revísalo antes de entregar): ${ZONA_TXT[F.texto]} queda como fondo continuo y sencillo (cielo, pared o paisaje lejano con muy poco detalle), sin personas, cabezas, manos, vehículos ni objetos. Toda la acción cabe en el resto del cuadro. Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona.` : '';
   if (toma && CORTA.test(tm)) t = t.replace(/; nada cortado por el borde/g, '').replace(/, sin cortes:/g, ':').replace(/ nada cortado por el borde\./g, '');
   const extra = [toma, zona].filter(Boolean).join('\n\n');
