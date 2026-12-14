@@ -93,46 +93,46 @@ function elegir() {
   return lista;
 }
 // recorte del banco a tamaño real para que ChatGPT vea de cerca cómo es el grano (kit/refs/grano-<cielo>.png)
-function muestraGrano() {
+function cieloGrano() {
   const S = window.Motor.S, F = window.Motor.F;
   if (S.fam === 'spot') return '';
-  const c = /c_contraluz/.test((F.crea || '') + (F.toma || '')) ? 'atardecer' : ({dia: 1, atardecer: 1, noche: 1, blanco: 1}[S.cielo] ? S.cielo : 'dia');
-  return `<div class="rb-grano">
-      <img src="kit/refs/grano-${c}.png" alt="Muestra de grano del banco: cielo y fondo con punteado, personas limpias" draggable="true" loading="lazy">
-      <div><b>Muestra de grano</b><span>Adjúntala también: es un recorte a tamaño real para que vea de cerca el punteado del cielo y el fondo, y que las personas van limpias.</span>
-      <a class="btn linea" href="kit/refs/grano-${c}.png" download="SURA muestra de grano - ${c}.png">Descargar</a></div>
-    </div>`;
+  return /c_contraluz/.test((F.crea || '') + (F.toma || '')) ? 'atardecer' : ({dia: 1, atardecer: 1, noche: 1, blanco: 1}[S.cielo] ? S.cielo : 'dia');
 }
-const ROL = {tema: 'Para el tema', comp: 'Para la composición'};
+const ROL = {tema: 'Tema', comp: 'Composición'};
+const ICO_BAJAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
+const figura = (rol, src, alt, por, nombre) => `
+      <figure class="rb-fig">
+        <img src="${src}" alt="${alt}" draggable="true" loading="lazy">
+        <figcaption><b>${rol}</b>${por ? `<span>${por}</span>` : ''}</figcaption>
+        <a class="rb-bajar" href="${src}" download="${nombre}" aria-label="Descargar referencia de ${rol.toLowerCase()}" title="Descargar">${ICO_BAJAR}</a>
+      </figure>`;
 function tarjeta() {
   const lista = elegir(), pags = Math.max(1, Math.floor(lista.length / 2));
   if (pagina >= pags) pagina = 0;
-  const refs = lista.slice(pagina * 2, pagina * 2 + 2);
-  return `<div class="refs-banco">
-    <p><b>Adjunta estas del banco</b> junto con el prompt: así ChatGPT copia el estilo de verdad.</p>
-    <div class="rb-fila">${refs.map(x => { const r = x.r, por = [...new Set(x.por)].slice(0, 3); return `
-      <figure>
-        <span class="rb-rol">${ROL[x.rol]}</span>
-        <img src="kit/refs/${r.id}.png" alt="${r.cat}: ${r.nombre}" draggable="true" loading="lazy">
-        <figcaption>${r.cat} · ${r.nombre}${por.length ? `<span class="rb-por">${por.join(', ')}</span>` : ''}</figcaption>
-        <a class="btn linea" href="kit/refs/${r.id}.png" download="SURA referencia - ${r.cat} - ${r.nombre}.png">Descargar</a>
-      </figure>`; }).join('')}</div>
-    ${muestraGrano()}
-    <div class="rb-pie">
-      <p class="rb-nota">También puedes arrastrar la imagen directo al chat de ChatGPT.</p>
-      ${pags > 1 ? `<button type="button" class="btn linea rb-otras" data-rb-otras>Ver otras (${pagina + 1} de ${pags})</button>` : ''}
-    </div>
-  </div>`;
+  const refs = lista.slice(pagina * 2, pagina * 2 + 2), c = cieloGrano();
+  const figs = refs.map(x => { const r = x.r, por = [...new Set(x.por)].slice(0, 3).join(', ');
+    return figura(ROL[x.rol], `kit/refs/${r.id}.png`, `${r.cat}: ${r.nombre}`, por, `SURA referencia - ${r.cat} - ${r.nombre}.png`); });
+  if (c) figs.push(figura('Grano', `kit/refs/grano-${c}.png`, 'Muestra de grano del banco: cielo y fondo con punteado, personas limpias', 'recorte a tamaño real', `SURA muestra de grano - ${c}.png`));
+  return `<section class="e-paso refs-banco">
+      <div class="rb-cab"><h4>Adjunta ${figs.length === 3 ? 'estas 3 imágenes' : 'estas imágenes'} en el mismo mensaje</h4>
+      ${pags > 1 ? `<button type="button" class="rb-otras" data-rb-otras>Otras opciones <span>${pagina + 1}/${pags}</span></button>` : ''}</div>
+      <div class="rb-fila n${figs.length}">${figs.join('')}</div>
+      <p class="e-nota">Arrástralas al chat o descárgalas. Con ellas ChatGPT copia el trazo, la paleta y el grano del banco.</p>
+    </section>`;
 }
 window.refsBanco = caja => {
   if (!indice || !indice.length) return;
-  const paso = caja.querySelector('.paso');
-  if (!paso || paso.querySelector('.refs-banco')) return;
+  // en varios pasos van en el primero que dibuja (no en el de ponerle nombre al chat)
+  const paso = caja.querySelector('.paso:not([data-id="inicio"])');
+  if (!paso || caja.querySelector('.refs-banco')) return;
   // si la escena cambió, vuelve a la primera pareja
   const M = window.Motor, f = JSON.stringify([M.S.prod, M.S.fam, M.S.fondo, M.S.cielo, M.F.toma, M.F.crea, M.F.acc, M.S.pz, M.F.vtipo, (M.S.pets || []).length, M.S.n]);
   if (f !== firma) { firma = f; pagina = 0; }
-  const fila = paso.querySelector('.fila');
-  fila.insertAdjacentHTML('beforebegin', tarjeta());
+  // en la entrega de un solo paso va como paso 2; en varios pasos, debajo del botón del primero
+  const texto = paso.querySelector('.e-refs-texto'), despues = paso.querySelector('.e-despues');
+  if (texto) { texto.insertAdjacentHTML('beforebegin', tarjeta()); texto.remove(); }
+  else if (despues) despues.insertAdjacentHTML('beforebegin', tarjeta());
+  else paso.querySelector('.fila').insertAdjacentHTML('afterend', tarjeta());
   // la lista de texto "Adjunta del banco" sobra cuando ya están las imágenes
   const ul = paso.querySelector('ul.refs'); if (ul) { const t = ul.previousElementSibling; if (t && /Adjunta del banco/.test(t.textContent)) t.remove(); ul.remove(); }
 };

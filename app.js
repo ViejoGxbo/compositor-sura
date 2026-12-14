@@ -273,7 +273,7 @@ function pintarLienzo() {
   const fo = M.FONDOS[S.fondo];
   $('#pie').textContent = S.fam === 'spot'
     ? 'Ilustración suelta: personas u objetos sobre blanco, sin fondo.'
-    : `Boceto del lugar: ${fo.n.toLowerCase()}.${fo.ref ? ` En el prompt se adjunta ${fo.ref} del banco como referencia.` : ' No tiene pieza de referencia en el banco.'}`;
+    : `Boceto del lugar: ${fo.n.toLowerCase()}.`;
 }
 
 /* ---------- pasos para ChatGPT ---------- */
@@ -284,17 +284,40 @@ function pintarPasos() {
   if (!pasos.length) { caja.innerHTML = '<div class="paso"><p>Agrega personas, un fondo o un vehículo para armar el prompt.</p></div>'; return; }
   const uno = pasos.length === 1;
   caja.className = uno ? '' : 'pasos';
-  caja.innerHTML = (uno ? '' : `<p class="resumen">${esc(M.resumen())}</p>`) + pasos.map((p, i) => `
-    <div class="paso ${S.done[p.id] ? 'hecho' : ''}">
-      <h3>${uno ? '' : `<span class="n">${S.done[p.id] ? '✓' : i + 1}</span>`}${esc(uno ? 'Tu prompt está listo' : p.t)}</h3>
+  const ICO_COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
+  const despues = `<div class="e-acciones"><button class="btn linea" data-check>Copiar check</button>${S.fam !== 'spot' ? '<button class="btn linea" data-grano>Copiar arreglo de grano</button>' : ''}</div>
+        <p class="e-nota">Pega <b>check</b> en el mismo chat para que revise la imagen: no puede hacerlo en el mismo mensaje en que dibuja.${S.fam !== 'spot' ? ' Si salió lisa o con grano en las personas, pega el arreglo de grano.' : ''}</p>`;
+  if (uno) {
+    const p = pasos[0];
+    caja.innerHTML = `
+    <div class="paso entrega ${S.done[p.id] ? 'hecho' : ''}">
+      <h3>Tu prompt está listo</h3>
+      <section class="e-paso">
+        <h4>Cópialo y pégalo en un chat nuevo de tu proyecto en ChatGPT</h4>
+        <div class="fila">
+          <button class="btn prim copiar-grande" data-copiar="0">${ICO_COPIAR}${esc(p.btn)}</button>
+          ${p.alt ? `<button class="btn linea" data-alt="0">${esc(p.alt[0])}</button>` : ''}
+        </div>
+      </section>
+      ${p.refs ? `<section class="e-paso e-refs-texto"><h4>Adjunta en el mismo mensaje estas ilustraciones del banco</h4><ul class="refs">${p.refs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>` : ''}
+      <section class="e-paso e-despues">
+        <h4>Cuando salga la imagen</h4>
+        ${despues}
+      </section>
+    </div>`;
+    if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit)
+    return;
+  }
+  caja.innerHTML = `<p class="resumen">${esc(M.resumen())}</p>` + pasos.map((p, i) => `
+    <div class="paso ${S.done[p.id] ? 'hecho' : ''}" data-id="${p.id}">
+      <h3><span class="n">${S.done[p.id] ? '✓' : i + 1}</span>${esc(p.t)}</h3>
       <p>${esc(p.d)}</p>
       ${p.refs ? `<p><b>Adjunta del banco:</b></p><ul class="refs">${p.refs.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       <div class="fila">
-        <button class="btn prim ${uno ? 'copiar-grande' : ''}" data-copiar="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>${esc(p.btn)}</button>
+        <button class="btn prim" data-copiar="${i}">${ICO_COPIAR}${esc(p.btn)}</button>
         ${p.alt ? `<button class="btn linea" data-alt="${i}">${esc(p.alt[0])}</button>` : ''}
       </div>
-      <p class="paso-check"><span>Cuando salga la imagen, escribe <b>check</b> en el mismo chat. ChatGPT no puede revisarla en el mismo mensaje en que la dibuja.</span><button class="btn linea" data-check>Copiar check</button></p>
-      ${S.fam !== 'spot' ? `<p class="paso-check"><span>¿Salió lisa, con ruido de foto o con grano en las personas? Pide el arreglo en el mismo chat.</span><button class="btn linea" data-grano>Copiar arreglo de grano</button></p>` : ''}
+      ${p.id === 'inicio' ? '' : `<div class="e-despues-mini">${/^(p|v)$/.test(p.id) ? despues.replace(/<button class="btn linea" data-grano>[^<]*<\/button>/, '').replace(/ Si salió lisa[^<]*/, '') : despues}</div>`}
     </div>`).join('');
   if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit local)
 }
