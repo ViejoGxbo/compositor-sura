@@ -536,8 +536,36 @@ button,.ficha,.op{transition:transform .1s,background-color .15s,border-color .1
 .paso-check{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0;font-size:13px;color:#3B4583}
 .paso-check span{flex:1 1 220px}
 .paso-check .btn{min-height:34px;padding:0 12px;font-size:13px}
-/* tomas creativas */
-.h-crea{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px}
-.h-crea .azar{min-height:32px;padding:0 12px;font-size:13px}
-.ops.dos.crea{grid-template-columns:1fr}
-.ops.crea .op span{font-size:12px}
+/* tomas creativas: visores tipo cámara sobre el azul blueprint del lienzo */
+.crea-sec{margin-top:22px;padding-top:18px;border-top:1.5px solid var(--linea)}
+.crea-cab{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.crea-cab h4{margin:0}
+.crea-azar{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px 0 11px;border-radius:999px;border:0;background:var(--lima);color:#031163;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.crea-azar svg{width:18px;height:18px}
+.crea-azar:hover svg{transform:rotate(-14deg)}
+.crea-azar svg{transition:transform .2s}
+.crea-lee{margin:10px 0 4px;font-size:14px;line-height:1.45;color:var(--ink2);min-height:2.9em}
+.crea-lee b{color:var(--ink);font-weight:700}
+.crea-grupo{margin-top:14px}
+.crea-grupo h5{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--ink2)}
+.crea-rejilla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.visor-crea{display:flex;flex-direction:column;gap:7px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.vc-cuadro{position:relative;display:grid;place-items:center;aspect-ratio:4/3;border-radius:8px;color:#fff;background-color:#0B2B8C;background-image:linear-gradient(rgba(255,255,255,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.1) 1px,transparent 1px);background-size:12px 12px;background-position:-1px -1px;outline:2px solid transparent;outline-offset:2px;transition:outline-color .15s}
+.vc-cuadro svg>rect:first-child{display:none}
+.vc-cuadro::before,.vc-cuadro::after{content:"";position:absolute;inset:7px;pointer-events:none;
+  background:linear-gradient(currentColor,currentColor) 0 0/9px 1.5px,linear-gradient(currentColor,currentColor) 0 0/1.5px 9px,
+  linear-gradient(currentColor,currentColor) 100% 100%/9px 1.5px,linear-gradient(currentColor,currentColor) 100% 100%/1.5px 9px;
+  background-repeat:no-repeat;opacity:.55}
+.vc-cuadro::after{background:linear-gradient(currentColor,currentColor) 100% 0/9px 1.5px,linear-gradient(currentColor,currentColor) 100% 0/1.5px 9px,
+  linear-gradient(currentColor,currentColor) 0 100%/9px 1.5px,linear-gradient(currentColor,currentColor) 0 100%/1.5px 9px;background-repeat:no-repeat}
+.vc-cuadro svg{width:70%;height:auto;overflow:visible}
+.vc-nom{font-size:13px;font-weight:600;line-height:1.25}
+.visor-crea:hover .vc-cuadro{outline-color:var(--ink2)}
+.visor-crea:focus-visible{outline:none}
+.visor-crea:focus-visible .vc-cuadro{outline:3px solid var(--sura)}
+.visor-crea[aria-pressed=true] .vc-cuadro{outline:2.5px solid var(--sura);color:var(--lima)}
+.visor-crea[aria-pressed=true] .vc-cuadro::before,.visor-crea[aria-pressed=true] .vc-cuadro::after{opacity:1}
+.visor-crea[aria-pressed=true] .vc-nom{color:var(--sura)}
+.visor-crea:active .vc-cuadro{transform:scale(.97)}
+@media (max-width:420px){.crea-rejilla{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.crea-azar svg,.vc-cuadro{transition:none}.visor-crea:active .vc-cuadro{transform:none}}

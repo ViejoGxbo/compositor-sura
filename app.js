@@ -481,6 +481,22 @@ function pintarAfinar() {
 /* ---------- popovers de la frase ---------- */
 const pop = $('#pop');
 let fichaAbierta = null;
+const CREA_GRUPOS = [
+  ['Ángulo de cámara', ['c_contra', 'c_picado', 'c_cenital', 'c_ras', 'c_inclinada', 'c_isometrica']],
+  ['Lente', ['c_ojopez', 'c_angular', 'c_radial', 'c_planeta']],
+  ['Encuadre', ['c_hombro', 'c_marco', 'c_retrovisor', 'c_capas', 'c_forzada', 'c_aire', 'c_friso', 'c_mascota']],
+  ['Movimiento y luz', ['c_velocidad', 'c_contraluz']]
+];
+function creaSeccion() {
+  const disp = new Set(creativasDisp()), act = CREATIVAS[F.toma];
+  const visor = k => `<button type="button" class="visor-crea" data-set-toma="${k}" aria-pressed="${F.toma === k}" aria-label="${esc(cap(TOMAS[k][0]) + '. ' + TOMAS[k][1])}" title="${esc(TOMAS[k][1])}"><span class="vc-cuadro" aria-hidden="true">${creaIco(k)}</span><span class="vc-nom">${esc(cap(TOMAS[k][0]))}</span></button>`;
+  return `<section class="crea-sec" aria-label="Tomas creativas">
+    <div class="crea-cab"><h4>Tomas creativas</h4><button type="button" class="crea-azar" data-toma-azar><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="13" cy="13" r="1.4" fill="currentColor"/></svg>Sorpréndeme</button></div>
+    <p class="crea-lee" aria-live="polite">${act ? `<b>${esc(cap(act[0]))}.</b> ${esc(act[1])}` : 'Elige un ángulo o un lente para que esta imagen no se parezca a las demás.'}</p>
+    ${CREA_GRUPOS.map(([g, ks]) => { const l = ks.filter(k => disp.has(k)); return l.length ? `<div class="crea-grupo" role="group" aria-label="${g}"><h5>${g}</h5><div class="crea-rejilla">${l.map(visor).join('')}</div></div>` : ''; }).join('')}
+  </section>`;
+}
+
 const op = (attr, val, act, tit, desc = '', ico = '') => `<button class="op" data-${attr}="${esc(val)}" aria-pressed="${act}">${ico}<div><b>${esc(tit)}</b>${desc ? `<span>${esc(desc)}</span>` : ''}</div></button>`;
 const ratio = (w, h) => { const k = 26 / Math.max(w, h); return `<svg viewBox="0 0 44 30"><rect x="${22 - w * k / 2}" y="${15 - h * k / 2}" width="${w * k}" height="${h * k}" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>`; };
 function contenidoPop(k) {
@@ -504,7 +520,7 @@ function contenidoPop(k) {
       <p class="nota">Las emociones difíciles se dibujan contenidas y con la ayuda en camino.</p>`;
     case 'texto': return `<h4>Espacio para el texto</h4><div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
     case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, (F.toma || '') === v, cap(t), d, tomaIco(v))).join('')}</div>
-      <h4 class="h-crea">Tomas creativas <button type="button" class="btn linea azar" data-toma-azar>Sorpréndeme</button></h4><p class="nota">Ángulos y encuadres distintos para que no todas las imágenes se vean iguales.</p><div class="ops dos crea">${creativasDisp().map(v => op('set-toma', v, F.toma === v, cap(TOMAS[v][0]), TOMAS[v][1], creaIco(v))).join('')}</div>`;
+      ${creaSeccion()}`;
     case 'libre': return `<h4>¿Dónde va la acción?</h4><div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
     case 'fmt': return `<h4>Formato</h4><div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
   }
