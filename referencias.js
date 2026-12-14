@@ -92,6 +92,17 @@ function elegir() {
   for (let i = 0; i < 4; i++) { toma(porTema, 'tema'); toma(porComp, 'comp'); }
   return lista;
 }
+// recorte del banco a tamaño real para que ChatGPT vea de cerca cómo es el grano (kit/refs/grano-<cielo>.png)
+function muestraGrano() {
+  const S = window.Motor.S, F = window.Motor.F;
+  if (S.fam === 'spot') return '';
+  const c = /c_contraluz/.test((F.crea || '') + (F.toma || '')) ? 'atardecer' : ({dia: 1, atardecer: 1, noche: 1, blanco: 1}[S.cielo] ? S.cielo : 'dia');
+  return `<div class="rb-grano">
+      <img src="kit/refs/grano-${c}.png" alt="Muestra de grano del banco: cielo y fondo con punteado, personas limpias" draggable="true" loading="lazy">
+      <div><b>Muestra de grano</b><span>Adjúntala también: es un recorte a tamaño real para que vea de cerca el punteado del cielo y el fondo, y que las personas van limpias.</span>
+      <a class="btn linea" href="kit/refs/grano-${c}.png" download="SURA muestra de grano - ${c}.png">Descargar</a></div>
+    </div>`;
+}
 const ROL = {tema: 'Para el tema', comp: 'Para la composición'};
 function tarjeta() {
   const lista = elegir(), pags = Math.max(1, Math.floor(lista.length / 2));
@@ -106,6 +117,7 @@ function tarjeta() {
         <figcaption>${r.cat} · ${r.nombre}${por.length ? `<span class="rb-por">${por.join(', ')}</span>` : ''}</figcaption>
         <a class="btn linea" href="kit/refs/${r.id}.png" download="SURA referencia - ${r.cat} - ${r.nombre}.png">Descargar</a>
       </figure>`; }).join('')}</div>
+    ${muestraGrano()}
     <div class="rb-pie">
       <p class="rb-nota">También puedes arrastrar la imagen directo al chat de ChatGPT.</p>
       ${pags > 1 ? `<button type="button" class="btn linea rb-otras" data-rb-otras>Ver otras (${pagina + 1} de ${pags})</button>` : ''}

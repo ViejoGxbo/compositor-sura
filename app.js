@@ -294,6 +294,7 @@ function pintarPasos() {
         ${p.alt ? `<button class="btn linea" data-alt="${i}">${esc(p.alt[0])}</button>` : ''}
       </div>
       <p class="paso-check"><span>Cuando salga la imagen, escribe <b>check</b> en el mismo chat. ChatGPT no puede revisarla en el mismo mensaje en que la dibuja.</span><button class="btn linea" data-check>Copiar check</button></p>
+      ${S.fam !== 'spot' ? `<p class="paso-check"><span>¿Salió lisa, con ruido de foto o con grano en las personas? Pide el arreglo en el mismo chat.</span><button class="btn linea" data-grano>Copiar arreglo de grano</button></p>` : ''}
     </div>`).join('');
   if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit local)
 }
@@ -738,6 +739,7 @@ $('#pasos').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const pasos = M.pasos();
   if ('check' in b.dataset) return copiar('check', 'Copiado. Pégalo en el chat cuando salga la imagen.');
+  if ('grano' in b.dataset) return copiar(granoArreglo(), 'Copiado. Pégalo en el mismo chat de la imagen.');
   if (b.dataset.alt) { const p = pasos[+b.dataset.alt]; return copiar(p.alt[1](), 'Nombre copiado'); }
   const p = pasos[+b.dataset.copiar]; if (!p) return;
   const texto = M.promptDe(p);
@@ -975,6 +977,34 @@ function luzPrompt(p, t) {
   return /\nACABADO:/.test(t) ? t.replace(/\nACABADO:/, `\n${b}\n\nACABADO:`) : t + '\n\n' + b;
 }
 
+// GRANO: ChatGPT tiende a dejar los degradados lisos o a poner ruido gris de foto en toda la imagen.
+// Este bloque describe el grano real del banco (punteado de dos colores tipo risografía) y dónde va y dónde no.
+function granoBloque() {
+  if (S.fam === 'spot') return 'GRANO (como en las ilustraciones adjuntas): fondo blanco puro y limpio, sin grano. Solo se permite un punteado fino tipo risografía (stippled grain, puntitos de 1 a 2 px de un color de la paleta) en la sombra del piso y en objetos inertes grandes; nunca en personas, caras, piel, ropa ni animales.';
+  const suave = F.estilo === 'A';
+  const noche = S.cielo === 'noche', tarde = S.cielo === 'atardecer' || creaTm() === 'c_contraluz';
+  const cielo = noche ? 'en el cielo de noche, del azul profundo arriba al azul SURA abajo' : tarde ? 'en el cielo de atardecer, del naranja arriba al amarillo pálido en el horizonte' : S.cielo === 'blanco' ? 'en las fachadas, el piso y lo lejano que se funden a blanco' : 'en el cielo de día, del azul claro arriba al casi blanco del horizonte';
+  const dentro = /^(interior|cabina)$/.test(S.fondo);
+  return 'GRANO (míralo en las ilustraciones adjuntas y en la muestra de grano): el grano del banco es un punteado fino tipo risografía (stippled / dithered grain): puntitos de 1 a 2 px de dos colores de la paleta que se mezclan para formar los degradados. No es ruido gris de foto, ni película, ni desenfoque, ni una capa encima de toda la imagen. '
+    + `Va ${suave ? 'fino pero visible' : 'bien visible'} al ver la imagen al 100 %: ${cielo}; ${dentro ? 'en las paredes y el piso del interior y en lo que se ve por las ventanas' : 'en el piso o la vía, en el pasto lejano y en montañas, árboles y edificios del fondo'}. `
+    + 'Es más denso donde un color pasa a otro (el borde oscuro del degradado, el horizonte, el pie de las montañas) y se aclara hacia el centro de cada masa de color. '
+    + 'Personas, caras, piel, ropa, animales, vehículos de primer plano y árboles cercanos van en color plano limpio, sin un solo punto de grano: ese contraste entre fondo granulado y figuras limpias es parte del estilo.';
+}
+function granoPrompt(p, t) {
+  if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
+  t = t.replace(/Grano solo sutil en el cielo; nunca en personas, animales ni plantas\./g, 'Grano según el bloque GRANO.')
+       .replace(/; grano solo muy sutil en el cielo/g, '; grano según el bloque GRANO')
+       .replace(/grano visible en cielo, piso, lejanía y sombras/g, 'grano según el bloque GRANO');
+  const b = granoBloque();
+  return /\nACABADO:/.test(t) ? t.replace(/\nACABADO:/, `\n${b}\n\nACABADO:`) : t + '\n\n' + b;
+}
+// arreglo para pedir en el mismo chat cuando la imagen salió lisa o con grano en las personas
+function granoArreglo() {
+  return 'Edita la imagen anterior sin cambiar nada más (misma composición, personas, colores y líneas). Solo corrige el grano para que sea igual al de las ilustraciones del banco que adjunté: '
+    + granoBloque().replace(/^GRANO \([^)]*\): /, '')
+    + ' Si alguna persona, cara, ropa o animal tiene grano o textura, déjalo en color plano limpio.';
+}
+
 function pulirPrompt(p, t) {
   if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
   const spot = S.fam === 'spot', cerca = !spot && CERCA.test(S.fondo), pegado = cerca && /^(parabrisas|cabina)$/.test(S.fondo);
@@ -1009,7 +1039,7 @@ function pulirPrompt(p, t) {
   t = cab ? cab[0] + ini + t.slice(cab[0].length) : ini + t;
   return t.replace(/\n{3,}/g, '\n\n');
 }
-{ const base = M.promptDe; M.promptDe = p => luzPrompt(p, pulirPrompt(p, ajustarPrompt(p, base(p)))); pintar(); }
+{ const base = M.promptDe; M.promptDe = p => granoPrompt(p, luzPrompt(p, pulirPrompt(p, ajustarPrompt(p, base(p))))); pintar(); }
 
 /* ---------- la vista previa reacciona al clic ---------- */
 function saltar(el) { el.classList.remove('salta'); void el.offsetWidth; el.classList.add('salta'); }
