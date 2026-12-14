@@ -22,7 +22,39 @@ const TOMAS = {
   pp:  ['primer plano', 'Cara y hombros, muy cerca.', 'PRIMER PLANO: cara y hombros de la persona principal, ocupando gran parte de la altura; el fondo se reduce a pocas formas planas y simples.'],
   pd:  ['plano detalle', 'Manos u objeto, muy de cerca.', 'PLANO DETALLE: muy de cerca sobre las manos o el objeto de la acción; las personas no se ven completas.']
 };
-const CORTA = /^(pa|pm|pp|pd)$/;
+const CORTA = /^(pa|pm|pp|pd|c_ras|c_hombro|c_capas|c_mascota)$/;
+/* Tomas creativas: ángulos y encuadres que rompen la toma de siempre (se guardan en F.toma con prefijo c_) */
+const CREATIVAS = {
+  c_contra:  ['desde abajo', 'La cámara mira hacia arriba: se ven imponentes contra el cielo.', 'CONTRAPICADO: la cámara está baja, a la altura de las rodillas, mirando hacia arriba; las personas y el vehículo se ven grandes contra un cielo amplio que ocupa buena parte del cuadro y el horizonte queda muy bajo. Proporciones reales, sin deformar.'],
+  c_picado:  ['desde arriba', 'Cámara alta: se ve el piso y el recorrido.', 'PICADO: la cámara está alta, como desde un segundo piso, mirando en diagonal hacia abajo; se ve mucho piso alrededor (calle, arena o pasto) y las personas de cuerpo entero, un poco escorzadas; casi no se ve el cielo.'],
+  c_cenital: ['cenital', 'Totalmente desde arriba, muy gráfica.', 'CENITAL: la cámara está justo encima y mira recto hacia abajo; se ven techos, cabezas y hombros, y el piso es un plano de color con formas gráficas (líneas de la calle, olas, caminos); sin cielo ni horizonte. Sombras planas y cortas.'],
+  c_ras:     ['a ras del suelo', 'Cámara pegada al piso; lo cercano se ve enorme.', 'A RAS DEL SUELO: la cámara está casi en el piso; en primer plano, grandes y cortados por el borde inferior, pasto, arena, una llanta o unos zapatos; la acción se ve detrás, más pequeña. Todo en color plano, sin desenfoque.'],
+  c_hombro:  ['por encima del hombro', 'Vemos lo que mira una persona, desde detrás.', 'POR ENCIMA DEL HOMBRO: en primer plano, de espaldas y cortados por el borde, la cabeza y el hombro de una de las personas; más allá, en plano medio, lo que está mirando (la otra persona, el vehículo o el lugar).'],
+  c_marco:   ['a través de un marco', 'Una ventana, puerta o follaje enmarca la escena.', 'A TRAVÉS DE UN MARCO: un elemento plano y más oscuro en primer plano (marco de ventana, puerta, arco o follaje del banco) rodea la escena por dos o más bordes; la acción se ve a través de él, más clara. El marco no tapa ninguna cara.'],
+  c_aire:    ['pequeño con mucho aire', 'Personas en un tercio y mucho espacio libre.', 'MUCHO AIRE: las personas y el vehículo son pequeños (10 a 15 % de la altura) y van en un tercio del cuadro; el resto es un fondo amplio y sencillo (cielo, mar o campo) que da calma.'],
+  c_capas:   ['objeto en primer plano', 'Un objeto grande adelante y la acción detrás.', 'CAPAS: en primer plano, grande y cortado por un borde lateral, un objeto que cuenta la historia (una maleta, una planta, un casco o la casa de la mascota); la acción ocurre detrás, en plano general. El objeto no tapa ninguna cara.'],
+  c_friso:   ['de perfil, tipo friso', 'Escena vista de lado, como una franja.', 'FRISO LATERAL: vista completamente de perfil, sin perspectiva fuerte; personas y vehículo alineados sobre la misma línea de piso, como una franja horizontal, con el fondo en capas planas paralelas.'],
+  c_mascota: ['a la altura de la mascota', 'La cámara baja a los ojos del perro o el gato.', 'PUNTO DE VISTA DE LA MASCOTA: la cámara está a la altura de los ojos de la mascota; ella se ve grande en primer plano y las personas se ven desde abajo, completas o cortadas a la altura del pecho.']
+};
+Object.assign(TOMAS, CREATIVAS);
+const creativasDisp = () => Object.keys(CREATIVAS).filter(k => k !== 'c_mascota' || (S.pz.p && S.pets.length));
+function creaIco(k) {
+  const fig = (x, y, s = 1) => `<circle cx="${x}" cy="${y}" r="${2.6 * s}" fill="currentColor"/><path d="M${x - 2.4 * s} ${y + 12 * s} V${y + 4 * s} H${x + 2.4 * s} V${y + 12 * s}" fill="currentColor"/>`;
+  const marco = '<rect x="2" y="2" width="40" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>';
+  const d = {
+    c_contra:  `<path d="M6 26 L22 8 L38 26" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>${fig(17, 9, 1.25)}${fig(27, 11, 1.1)}`,
+    c_picado:  `<path d="M6 8 L22 24 L38 8" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>${fig(17, 11, .8)}${fig(25, 12, .75)}`,
+    c_cenital: `<circle cx="16" cy="15" r="4" fill="currentColor"/><circle cx="16" cy="15" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="29" cy="15" r="4" fill="currentColor"/><circle cx="29" cy="15" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/>`,
+    c_ras:     `${fig(30, 8, .6)}<path d="M2 28 q4 -12 6 0 q3 -10 6 0 q3 -14 6 0" fill="currentColor"/>`,
+    c_hombro:  `${fig(30, 9, .75)}<circle cx="11" cy="16" r="6" fill="currentColor"/><path d="M2 28 Q4 20 11 21 Q18 20 20 28Z" fill="currentColor"/>`,
+    c_marco:   `<path d="M2 2 H42 V28 H2Z M9 7 V24 H35 V7Z" fill="currentColor" fill-rule="evenodd" opacity=".55"/>${fig(22, 11, .7)}`,
+    c_aire:    `<path d="M2 22 H42" stroke="currentColor" stroke-width="1"/>${fig(34, 15, .45)}`,
+    c_capas:   `<rect x="2" y="9" width="11" height="19" rx="2" fill="currentColor" opacity=".55"/>${fig(26, 10, .8)}`,
+    c_friso:   `<path d="M2 23 H42" stroke="currentColor" stroke-width="1.4"/>${fig(10, 11, .7)}${fig(17, 11, .7)}<rect x="23" y="14" width="15" height="7" rx="2" fill="currentColor"/>`,
+    c_mascota: `<ellipse cx="14" cy="21" rx="9" ry="5" fill="currentColor"/><circle cx="22" cy="16" r="4" fill="currentColor"/>${fig(33, 5, .7)}`
+  }[k] || '';
+  return `<svg viewBox="0 0 44 30" aria-hidden="true">${marco}${d}</svg>`;
+}
 const BARBAS = ['sin barba', 'barba de tres días', 'barba corta', 'barba completa', 'bigote', 'candado'];
 const PELOS = [['', 'Libre'], 'negro', 'castaño oscuro', 'castaño claro', 'rubio', 'pelirrojo', 'gris', 'teñido de aqua', 'teñido de coral'];
 const ACCES = ['gafas de sol', 'gorra', 'sombrero', 'pañoleta en la cabeza', 'aretes', 'collar', 'reloj', 'audífonos de diadema', 'bufanda'];
@@ -156,7 +188,7 @@ function pintarLienzo() {
   const g = grupo(lista);
   // alto del grupo en % del lienzo, limitado para que quepa a lo ancho (máx. 86 %)
   const tm = S.fam === 'spot' ? '' : (F.toma || '');
-  const TAM = {gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
+  const TAM = {c_aire: [14, 0], c_contra: [62, 0], c_ras: [34, 0], c_hombro: [80, .2], c_mascota: [60, 0], gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
   let alto = TAM[tm] ? TAM[tm][0] : (S.fam === 'spot' ? 52 : 44);
   const anchoPct = a => g.ancho * a * h / w;
   if (!CORTA.test(tm) && anchoPct(alto) > 86) alto = 86 * w / (g.ancho * h);
@@ -451,7 +483,8 @@ function contenidoPop(k) {
     case 'emo': return `<h4>¿Qué se siente? Puedes elegir varias</h4><div class="chips">${M.EMO.map(e => `<button data-emo="${e}" aria-pressed="${S.emo.includes(e)}">${e}</button>`).join('')}</div>
       <p class="nota">Las emociones difíciles se dibujan contenidas y con la ayuda en camino.</p>`;
     case 'texto': return `<h4>Espacio para el texto</h4><div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
-    case 'toma': return `<h4>Toma</h4><div class="ops">${Object.entries(TOMAS).map(([v, [t, d]]) => op('set-toma', v, (F.toma || '') === v, cap(t), d, tomaIco(v))).join('')}</div><p class="nota">Qué tan cerca está la cámara de las personas.</p>`;
+    case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, (F.toma || '') === v, cap(t), d, tomaIco(v))).join('')}</div>
+      <h4 class="h-crea">Tomas creativas <button type="button" class="btn linea azar" data-toma-azar>Sorpréndeme</button></h4><p class="nota">Ángulos y encuadres distintos para que no todas las imágenes se vean iguales.</p><div class="ops dos crea">${creativasDisp().map(v => op('set-toma', v, F.toma === v, cap(TOMAS[v][0]), TOMAS[v][1], creaIco(v))).join('')}</div>`;
     case 'libre': return `<h4>¿Dónde va la acción?</h4><div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
     case 'fmt': return `<h4>Formato</h4><div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
   }
@@ -569,6 +602,7 @@ pop.addEventListener('click', e => {
   if (d.setLibre) return cambio(() => { F.libre = d.setLibre; });
   if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
   if ('setToma' in d) return cambio(() => { F.toma = d.setToma; });
+  if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== F.toma); return cambio(() => { F.toma = l[Math.floor(Math.random() * l.length)]; }); }
 });
 let tAcc;
 pop.addEventListener('input', e => {
