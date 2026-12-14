@@ -23,7 +23,7 @@ const TOMAS = {
   pd:  ['plano detalle', 'Manos u objeto, muy de cerca.', 'PLANO DETALLE: muy de cerca sobre las manos o el objeto de la acción; las personas no se ven completas.']
 };
 const CORTA = /^(pa|pm|pp|pd|c_ras|c_hombro|c_capas|c_mascota|c_angular|c_retrovisor)$/;
-/* Tomas creativas: ángulos y encuadres que rompen la toma de siempre (se guardan en F.toma con prefijo c_) */
+/* Tomas creativas: ángulos y encuadres que rompen la toma de siempre (se guardan en F.crea, aparte de la distancia en F.toma) */
 const CREATIVAS = {
   c_contra:  ['desde abajo', 'La cámara mira hacia arriba: se ven imponentes contra el cielo.', 'CONTRAPICADO: la cámara está baja, a la altura de las rodillas, mirando hacia arriba; las personas y el vehículo se ven grandes contra un cielo amplio que ocupa buena parte del cuadro y el horizonte queda muy bajo. Proporciones reales, sin deformar.'],
   c_picado:  ['desde arriba', 'Cámara alta: se ve el piso y el recorrido.', 'PICADO: la cámara está alta, como desde un segundo piso, mirando en diagonal hacia abajo; se ve mucho piso alrededor (calle, arena o pasto) y las personas de cuerpo entero, un poco escorzadas; casi no se ve el cielo.'],
@@ -53,6 +53,9 @@ const LUZ = {
   integrada: ['integrada al ambiente', 'Sombras proyectadas y un lado con luz, según el cielo y el lugar.'],
   marcada:   ['con contraste', 'Sol fuerte: sombras largas y planos de sombra más marcados.']
 };
+const distTm = () => S.fam === 'spot' || CREATIVAS[F.toma] ? '' : (F.toma || '');
+const creaTm = () => S.fam === 'spot' ? '' : (CREATIVAS[F.crea] ? F.crea : CREATIVAS[F.toma] ? F.toma : '');
+const tomaTxt = () => { const d = distTm(), c = creaTm(); return c ? (d ? TOMAS[d][0] + ', ' + TOMAS[c][0] : TOMAS[c][0]) : TOMAS[d][0]; };
 const creativasDisp = () => Object.keys(CREATIVAS).filter(k => (k !== 'c_mascota' || (S.pz.p && S.pets.length)) && (k !== 'c_retrovisor' || S.pz.v));
 function creaIco(k) {
   const fig = (x, y, s = 1) => `<circle cx="${x}" cy="${y}" r="${2.6 * s}" fill="currentColor"/><path d="M${x - 2.4 * s} ${y + 12 * s} V${y + 4 * s} H${x + 2.4 * s} V${y + 12 * s}" fill="currentColor"/>`;
@@ -131,7 +134,7 @@ function pintarFrase() {
   let h = `Quiero ${ficha('fam', FAM_T[S.fam])} donde ${F.acc.trim() ? ficha('acc', F.acc.trim()) : ficha('acc', 'escribe qué pasa', 'vacia')}. `;
   h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', CIELO_T[S.cielo])}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
   h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
-  if (S.fam !== 'spot') h += `La toma es ${ficha('toma', TOMAS[F.toma || ''][0])}. `;
+  if (S.fam !== 'spot') h += `La toma es ${ficha('toma', tomaTxt())}. `;
   h += `La luz es ${ficha('luz', LUZ[F.luz || ''][0])}. `;
   if (S.pz.p) h += `Se siente ${ficha('emo', emoTxt())}. `;
   h += F.texto ? `El texto va ${ficha('texto', TXT_T[F.texto], choque ? 'alerta' : '')} y la acción, ${ficha('libre', LIB_T[F.libre], choque ? 'alerta' : '')}. `
@@ -237,22 +240,23 @@ function pintarLienzo() {
   }
   const g = grupo(lista);
   // alto del grupo en % del lienzo, limitado para que quepa a lo ancho (máx. 86 %)
-  const tm = S.fam === 'spot' ? '' : (F.toma || '');
+  const tm = distTm(), cr = creaTm();
   const TAM = {c_planeta: [26, 0], c_isometrica: [26, 0], c_angular: [70, .1], c_aire: [14, 0], c_contra: [62, 0], c_ras: [34, 0], c_hombro: [80, .2], c_mascota: [60, 0], gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
-  let alto = TAM[tm] ? TAM[tm][0] : (S.fam === 'spot' ? 52 : 44);
+  const tz = TAM[tm] ? tm : TAM[cr] ? cr : '', corta = CORTA.test(tm) || CORTA.test(cr);
+  let alto = tz ? TAM[tz][0] : (S.fam === 'spot' ? 52 : 44);
   const anchoPct = a => g.ancho * a * h / w;
-  if (!CORTA.test(tm) && anchoPct(alto) > 86) alto = 86 * w / (g.ancho * h);
+  if (!corta && anchoPct(alto) > 86) alto = 86 * w / (g.ancho * h);
   const medio = anchoPct(alto) / 2;
-  const x = CORTA.test(tm) ? POS[F.libre] : Math.min(100 - medio - 4, Math.max(medio + 4, POS[F.libre]));
-  const abajo = TAM[tm] && TAM[tm][1] ? `bottom:${-(alto * TAM[tm][1]).toFixed(1)}%;` : '';
+  const x = corta ? POS[F.libre] : Math.min(100 - medio - 4, Math.max(medio + 4, POS[F.libre]));
+  const abajo = tz && TAM[tz][1] ? `bottom:${-(alto * TAM[tz][1]).toFixed(1)}%;` : '';
   const acc = g.html ? `<div class="accion" style="left:${x}%;height:${alto}%;${abajo}">${g.html}</div>` : '';
   // la toma creativa y la luz también se ven en el tablero
   const lz = S.fam === 'spot' ? '' : (F.luz || '');
   const izqLuz = /izquierda/.test(F.libre || '');
-  const sombra = (F.luz || '') && g.html ? `<div class="accion sombra-luz ${izqLuz ? 'a-izq' : 'a-der'}${F.luz === 'marcada' ? ' fuerte' : ''}${S.cielo === 'atardecer' || tm === 'c_contraluz' ? ' larga' : ''}" aria-hidden="true" style="left:${x}%;height:${alto}%;${abajo}">${g.html.replace(/ data-ir="[^"]*"/g, '').replace(/ (role|tabindex|aria-label)="[^"]*"/g, '').replace(/class="fg/g, 'class="fg-sombra')}</div>` : '';
-  const sol = lz ? `<span class="sol-bp ${tm === 'c_contraluz' ? 'detras' : izqLuz ? 'der' : 'izq'}${S.cielo === 'noche' ? ' luna' : ''}" aria-hidden="true"></span>` : '';
-  const ef = CREATIVAS[tm] ? efectoToma(tm, x) : '';
-  L.innerHTML = `<div class="escena t-${tm || 'normal'}">${fondo}${ef.atras || ''}${sol}${sombra}${acc}${ef.frente || ''}</div>` + zt + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
+  const sombra = (F.luz || '') && g.html ? `<div class="accion sombra-luz ${izqLuz ? 'a-izq' : 'a-der'}${F.luz === 'marcada' ? ' fuerte' : ''}${S.cielo === 'atardecer' || cr === 'c_contraluz' ? ' larga' : ''}" aria-hidden="true" style="left:${x}%;height:${alto}%;${abajo}">${g.html.replace(/ data-ir="[^"]*"/g, '').replace(/ (role|tabindex|aria-label)="[^"]*"/g, '').replace(/class="fg/g, 'class="fg-sombra')}</div>` : '';
+  const sol = lz ? `<span class="sol-bp ${cr === 'c_contraluz' ? 'detras' : izqLuz ? 'der' : 'izq'}${S.cielo === 'noche' ? ' luna' : ''}" aria-hidden="true"></span>` : '';
+  const ef = cr ? efectoToma(cr, x) : '';
+  L.innerHTML = `<div class="escena t-${cr || 'normal'}">${fondo}${ef.atras || ''}${sol}${sombra}${acc}${ef.frente || ''}</div>` + zt + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
   L.setAttribute('aria-label', `Vista previa: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
   // en las vistas del carro las personas son parte del boceto: cada cabeza se puede tocar
   if (cab) {
@@ -524,11 +528,11 @@ const CREA_GRUPOS = [
   ['Movimiento y luz', ['c_velocidad', 'c_contraluz']]
 ];
 function creaSeccion() {
-  const disp = new Set(creativasDisp()), act = CREATIVAS[F.toma];
-  const visor = k => `<button type="button" class="visor-crea" data-set-toma="${k}" aria-pressed="${F.toma === k}" aria-label="${esc(cap(TOMAS[k][0]) + '. ' + TOMAS[k][1])}" title="${esc(TOMAS[k][1])}"><span class="vc-cuadro" aria-hidden="true">${creaIco(k)}</span><span class="vc-nom">${esc(cap(TOMAS[k][0]))}</span></button>`;
+  const disp = new Set(creativasDisp()), act = CREATIVAS[creaTm()];
+  const visor = k => `<button type="button" class="visor-crea" data-set-crea="${k}" aria-pressed="${creaTm() === k}" aria-label="${esc(cap(TOMAS[k][0]) + '. ' + TOMAS[k][1])}" title="${esc(TOMAS[k][1])}"><span class="vc-cuadro" aria-hidden="true">${creaIco(k)}</span><span class="vc-nom">${esc(cap(TOMAS[k][0]))}</span></button>`;
   return `<section class="crea-sec" aria-label="Tomas creativas">
     <div class="crea-cab"><h4>Tomas creativas</h4><button type="button" class="crea-azar" data-toma-azar><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="13" cy="13" r="1.4" fill="currentColor"/></svg>Sorpréndeme</button></div>
-    <p class="crea-lee" aria-live="polite">${act ? `<b>${esc(cap(act[0]))}.</b> ${esc(act[1])}` : 'Elige un ángulo o un lente para que esta imagen no se parezca a las demás.'}</p>
+    <p class="crea-lee" aria-live="polite">${act ? `<b>${esc(cap(act[0]))}.</b> ${esc(act[1])} Se suma a la distancia de arriba; toca otra vez para quitarla.` : 'Se suma a la distancia de arriba: por ejemplo, plano general en ojo de pez.'}</p>
     ${CREA_GRUPOS.map(([g, ks]) => { const l = ks.filter(k => disp.has(k)); return l.length ? `<div class="crea-grupo" role="group" aria-label="${g}"><h5>${g}</h5><div class="crea-rejilla">${l.map(visor).join('')}</div></div>` : ''; }).join('')}
   </section>`;
 }
@@ -555,7 +559,7 @@ function contenidoPop(k) {
     case 'emo': return `<h4>¿Qué se siente? Puedes elegir varias</h4><div class="chips">${M.EMO.map(e => `<button data-emo="${e}" aria-pressed="${S.emo.includes(e)}">${e}</button>`).join('')}</div>
       <p class="nota">Las emociones difíciles se dibujan contenidas y con la ayuda en camino.</p>`;
     case 'texto': return `<h4>Espacio para el texto</h4><div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
-    case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, (F.toma || '') === v, cap(t), d, tomaIco(v))).join('')}</div>
+    case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, distTm() === v, cap(t), d, tomaIco(v))).join('')}</div>
       ${creaSeccion()}`;
     case 'luz': return `<h4>Luz y sombra</h4><div class="ops">${Object.entries(LUZ).map(([v, [t, d]]) => op('set-luz', v, (F.luz || '') === v, cap(t), d, luzIco(v))).join('')}</div><p class="nota">Siempre en formas planas, como el banco: nada de brillos, degradados de render ni sombras en la cara.</p>`;
     case 'libre': return `<h4>¿Dónde va la acción?</h4><div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
@@ -674,9 +678,10 @@ pop.addEventListener('click', e => {
   if ('setTexto' in d) return cambio(() => { F.texto = d.setTexto; });
   if (d.setLibre) return cambio(() => { F.libre = d.setLibre; });
   if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
-  if ('setToma' in d) return cambio(() => { F.toma = d.setToma; });
+  if ('setToma' in d) return cambio(() => { if (CREATIVAS[F.toma]) F.crea = F.toma; F.toma = d.setToma; });
+  if ('setCrea' in d) return cambio(() => { const c = creaTm(); if (CREATIVAS[F.toma]) F.toma = ''; F.crea = c === d.setCrea ? '' : d.setCrea; });
   if ('setLuz' in d) return cambio(() => { F.luz = d.setLuz; });
-  if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== F.toma); return cambio(() => { F.toma = l[Math.floor(Math.random() * l.length)]; }); }
+  if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== creaTm()); return cambio(() => { if (CREATIVAS[F.toma]) F.toma = ''; F.crea = l[Math.floor(Math.random() * l.length)]; }); }
 });
 let tAcc;
 pop.addEventListener('input', e => {
@@ -805,6 +810,7 @@ panel.addEventListener('click', e => {
 const previo = leerLS(BORRADOR, null);
 if (previo) { try { poner(previo); } catch (e) { aplicarProducto('Seguro de carro'); } }
 else aplicarProducto('Seguro de carro');
+if (CREATIVAS[F.toma]) { F.crea = F.toma; F.toma = ''; }
 sincronizar(); contarBiblio(); pintar();
 /* ---------- expandir el fondo de una imagen ya hecha ---------- */
 const SALIDA = {banner: [1440, 720], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920]};
@@ -898,10 +904,13 @@ function tomaIco(v) {
 function ajustarPrompt(p, t) {
   if (typeof t !== 'string' || !p) return t;
   const id = p.id || '', final = id === 'r' || id === 'u';
-  const tm = S.fam === 'spot' ? '' : (F.toma || '');
-  const toma = tm && !CERCA.test(S.fondo) ? (CREATIVAS[tm] ? `TOMA CREATIVA (manda sobre cualquier otra indicación de distancia, perspectiva, encuadre o de "nada cortado"; mantiene el estilo plano del banco): ${TOMAS[tm][2]}` : `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}`) : '';
+  const tm = distTm(), cr = creaTm(), lejos = !CERCA.test(S.fondo);
+  const toma = !lejos ? '' : [
+    tm ? `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}` : '',
+    cr ? `TOMA CREATIVA (${tm ? 'se combina con la distancia de la TOMA; si chocan, manda esta' : 'manda sobre cualquier otra indicación de distancia'}; también manda sobre la perspectiva, el encuadre y "nada cortado"; mantiene el estilo plano del banco): ${TOMAS[cr][2]}` : ''
+  ].filter(Boolean).join('\n\n');
   const zona = F.texto && S.fam !== 'spot' ? `ESPACIO PARA TEXTO (obligatorio; revísalo antes de entregar): ${ZONA_TXT[F.texto]} queda como fondo continuo y sencillo (cielo, pared o paisaje lejano con muy poco detalle), sin personas, cabezas, manos, vehículos ni objetos. Toda la acción cabe en el resto del cuadro. Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona.` : '';
-  if (toma && CORTA.test(tm)) t = t.replace(/; nada cortado por el borde/g, '').replace(/, sin cortes:/g, ':').replace(/ nada cortado por el borde\./g, '');
+  if (toma && (CORTA.test(tm) || CORTA.test(cr))) t = t.replace(/; nada cortado por el borde/g, '').replace(/, sin cortes:/g, ':').replace(/ nada cortado por el borde\./g, '');
   const extra = [toma, zona].filter(Boolean).join('\n\n');
   if (!extra) return t;
   if (final) return /\nCOMPOSICIÓN/.test(t) ? t.replace(/\nCOMPOSICIÓN/, '\n' + extra + '\n\nCOMPOSICIÓN') : t + '\n\n' + extra;
@@ -934,7 +943,7 @@ function luzBloque() {
   const fuerte = nivel === 'marcada', spot = S.fam === 'spot', fondo = S.fondo, cielo = S.cielo;
   // la luz entra por el lado contrario a la acción, salvo en contraluz
   const lado = /izquierda/.test(F.libre || '') ? 'la derecha' : 'la izquierda', otro = lado === 'la derecha' ? 'la izquierda' : 'la derecha';
-  const contraluz = F.toma === 'c_contraluz';
+  const contraluz = creaTm() === 'c_contraluz';
   let fuente;
   if (spot) fuente = `luz de estudio desde ${lado} y arriba`;
   else if (fondo === 'cabina' || fondo === 'parabrisas') fuente = cielo === 'noche' ? 'la luz de la calle y del tablero entra por el parabrisas' : 'la luz del día entra por el parabrisas y las ventanas';
@@ -969,7 +978,7 @@ function luzPrompt(p, t) {
 function pulirPrompt(p, t) {
   if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
   const spot = S.fam === 'spot', cerca = !spot && CERCA.test(S.fondo), pegado = cerca && /^(parabrisas|cabina)$/.test(S.fondo);
-  const conVeh = S.pz && S.pz.v, conToma = !!(F.toma && S.fam !== 'spot' && !cerca);
+  const conVeh = S.pz && S.pz.v, conToma = !!((distTm() || creaTm()) && !cerca);
   // la lista "CÓMO COLOCAR" larga se cambia por la corta (o por la de vista cercana)
   t = t.replace(/CÓMO COLOCAR LOS ELEMENTOS[^\n]*\n(?:- [^\n]*\n?)+/, () => (cerca ? COLOCAR_CERCA : spot ? COLOCAR_SPOT : COLOCAR) + '\n');
   // líneas que sobran o chocan
