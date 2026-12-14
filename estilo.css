@@ -595,3 +595,8 @@ button,.ficha,.op{transition:transform .1s,background-color .15s,border-color .1
 .sol-bp.izq{left:7%}.sol-bp.der{right:7%}.sol-bp.detras{left:50%;top:auto;bottom:30%;transform:translateX(-50%);width:12%}
 .sol-bp.luna{border-color:transparent;box-shadow:inset -6px 2px 0 0 #fff}
 @media (prefers-reduced-motion:reduce){.lienzo .escena{transition:none}}
+/* referencias recomendadas: rol y porqué */
+.refs-banco .rb-rol{font-size:12px;font-weight:700;color:#0033A0;letter-spacing:.01em}
+.refs-banco .rb-por{display:block;margin-top:2px;color:#5A6396;font-size:12px}
+.refs-banco .rb-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.refs-banco .rb-otras{min-height:34px}
