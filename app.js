@@ -514,7 +514,7 @@ function escenarioSvg(id) {
 
 /* Esqueleto persistente del tablero jugable: cielo tocable, sol arrastrable, 6 casillas y fichas Phosphor */
 let solXPct = 76;
-const CIELOS_CICLO = ['dia', 'atardecer', 'noche'];
+const CIELOS_CICLO = ['dia', 'atardecer', 'noche', 'blanco'];
 const SLOTS_TAB = [
   {id: 'bg-izq', row: 0, col: 0, x: 22, y: 66, libre: 'en la mitad izquierda', toma: 'gpg', txt: 'Fondo · Izq'},
   {id: 'bg-cen', row: 0, col: 1, x: 50, y: 66, libre: 'en el centro',          toma: 'gpg', txt: 'Fondo · Centro'},
@@ -540,7 +540,7 @@ function asegurarLienzo(L) {
   L.innerHTML = `<div class="escena t-normal">
       <div class="lienzo-cielo" aria-hidden="true"><i class="c-dia"></i><i class="c-atardecer"></i><i class="c-noche"></i><i class="c-blanco"></i></div>
       <div class="lienzo-stage"></div>
-      <button type="button" class="cielo-tap" data-sky-tap aria-label="Toca el cielo para cambiar entre día, atardecer y noche" title="Toca para cambiar el cielo"></button>
+      <button type="button" class="cielo-tap" data-sky-tap aria-label="Toca el cielo para cambiar entre día, atardecer, noche y fundido a blanco" title="Toca para cambiar el cielo"></button>
       <div class="spot-piso" aria-hidden="true"></div>
       <div class="regla-tercios" aria-hidden="true"></div>
       <button type="button" class="luz-foco" data-sol-drag aria-label="Arrastra el sol o la luna para mover la luz y las sombras" title="Arrastra para girar las sombras"></button>
@@ -1152,12 +1152,12 @@ function pintarAfinar() {
         <button type="button" class="btn ${S.pz.v ? 'linea' : 'prim'} chico" data-toggle-veh>${S.pz.v ? 'Quitar vehículo' : 'Agregar vehículo'}</button>
       </div>`;
     if (S.pz.v) {
-      h += `<div class="perfil-card" id="t-veh"><div class="perfil-ava">${ph(VEH_ICO[F.vtipo] || 'car-profile')}<i class="perfil-dot" style="background:${hexDe(F.vcolor)}"></i></div><div class="perfil-info"><b>${esc(cap(F.vtipo))}</b><span>${esc(sinHex(F.vcolor))} · vista ${esc(F.vvista)} · placa ${F.pais === 'co' ? 'Colombia' : 'Chile'}</span></div></div>
+      h += `<div class="perfil-card" id="t-veh"><div class="perfil-ava">${ph(VEH_ICO[F.vtipo] || 'car-profile')}<i class="perfil-dot" style="background:${hexDe(F.vcolor)}"></i></div><div class="perfil-info"><b>${esc(cap(F.vtipo))}</b><span>${esc(sinHex(F.vcolor))} · vista ${esc(F.vvista)} · ${/moto|scooter/i.test(F.vtipo) && !motoPlacaVisible() ? 'sin placa a la vista' : 'placa ' + (F.pais === 'co' ? 'Colombia' : 'Chile')}</span></div></div>
         <div class="campo"><span class="lbl">Tipo de vehículo</span><div class="vtipos">${M.VTIPO.map(v => `<button type="button" data-path="F.vtipo" data-v="${esc(v)}" aria-pressed="${F.vtipo === v}"><span class="vt" aria-hidden="true">${ph(VEH_ICO[v] || 'car-profile')}</span>${esc(cap(v))}</button>`).join('')}</div></div>
         <div class="campo"><span class="lbl">Color <strong>${esc(sinHex(F.vcolor))}</strong></span><div class="piel">${M.VCOL.map(c => `<button type="button" style="background:${hexDe(c)}" data-path="F.vcolor" data-v="${esc(c)}" aria-pressed="${F.vcolor === c}" title="${esc(sinHex(c))}" aria-label="${esc(sinHex(c))}"></button>`).join('')}</div></div>
         ${seg('Vista', 'F.vvista', M.VVISTA, F.vvista)}
         ${/moto|scooter/i.test(F.vtipo) ? '' : chs('Estado', 'F.vestado', /gr[uú]a/i.test(F.vtipo) ? M.VEST.filter(x => !/maletas/.test(x)) : M.VEST, F.vestado)}
-        <div class="campo"><span class="lbl">Placa</span><div class="placas">${Object.entries(PLACA).map(([k, [n, t]]) => `<button type="button" data-path="F.pais" data-v="${k}" aria-pressed="${F.pais === k}"><span class="placa ${k}">${n}${k === 'cl' ? '<small aria-hidden="true">CHILE</small>' : ''}</span>${t}</button>`).join('')}</div><p class="nota">El prompt inventa la placa con el formato del país. Nunca sale «ABC 123».</p></div>`;
+        <div class="campo"><span class="lbl">Placa</span><div class="placas">${Object.entries(PLACA).map(([k, [n, t]]) => `<button type="button" data-path="F.pais" data-v="${k}" aria-pressed="${F.pais === k}"><span class="placa ${k}">${n}${k === 'cl' ? '<small aria-hidden="true">CHILE</small>' : ''}</span>${t}</button>`).join('')}</div><p class="nota">${/moto|scooter/i.test(F.vtipo) ? (motoPlacaVisible() ? 'Las motos solo llevan placa atrás: con esta vista sí se ve. ' : 'Las motos solo llevan placa atrás: con esta vista no se ve y el prompt pide la moto sin placa. ') : ''}El prompt inventa la placa con el formato del país. Nunca sale «ABC 123».</p></div>`;
     }
   } else if (detAbierto === 'color') {
     h = cab('Paleta de colores SURA', 'Lo ideal son 5 a 7 colores con azul dominante y 1 o 2 acentos cálidos') + `

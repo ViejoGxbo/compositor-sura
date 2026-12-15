@@ -162,3 +162,22 @@ function coherenciaPrompt(p, t) {
   if (M.LOG && /^EVITAR:/m.test(t)) M.LOG.filter(o => o.estado === 'mal' && o.nota).forEach(o => { const n = o.nota.replace(/\.?$/, '.'); t = t.split(' ' + n).join('').split(n + ' ').join(''); });
   return t.replace(/\n{3,}/g, '\n\n');
 }
+
+/* Las motos llevan placa SOLO atrás (Colombia y Chile). Adelante nunca, y desde el frente o de lado no se ve ninguna. */
+const MOTO_SIN_PLACA = 'SIN PLACA a la vista: las motos solo llevan placa atrás y desde esta vista no se ve. El frente va limpio: farola, guardabarros y horquilla, sin placa, letrero ni número';
+const motoPlacaVisible = () => /trasera/.test(F.vvista || '') && !/^(frente|parabrisas|cabina)$/.test(S.fondo || '') && F.crea !== 'c_cenital';
+function placaMoto(p, t) {
+  if (typeof t !== 'string' || !S.pz.v || !/moto|scooter/i.test(F.vtipo || '')) return t;
+  const ve = motoPlacaVisible();
+  // prompt rápido: la placa va dentro de la línea VEHÍCULO
+  t = t.replace(/^VEHÍCULO: [^\n]*/m, l => {
+    if (p.id === 'v') return l;
+    const limpia = l.replace(/ Placa ((?:amarilla|blanca)[^.\n]*)\./, ve ? ' Placa SOLO atrás, debajo de la luz trasera: $1. Adelante no lleva placa.' : '');
+    return ve || /SIN PLACA/.test(limpia) ? limpia : limpia + ' ' + MOTO_SIN_PLACA + '.';
+  });
+  // paso del vehículo aislado
+  t = t.replace(/^PLACA: ([^\n]*)/m, (_, r) => ve ? `PLACA: SOLO atrás, debajo de la luz trasera; adelante no lleva placa. Es ${r}` : `PLACA: ${MOTO_SIN_PLACA}.`);
+  // pasos que juntan las imágenes
+  if (!ve) t = t.replace(/mismo modelo, color, vista y placa/g, 'mismo modelo, color y vista; sin placa, porque la moto solo la lleva atrás').replace('el vehículo con su placa y el fondo', 'la moto (sin placa al frente) y el fondo');
+  return t.replace(/ Si van en el carro: [^\n]*?ni tapando los faros\./, ve ? ' Si están fuera: al lado de la moto, sin tapar la placa trasera.' : ' Si están fuera: al lado de la moto, sin tapar la farola.');
+}
