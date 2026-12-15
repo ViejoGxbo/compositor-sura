@@ -685,6 +685,13 @@ main:focus { outline: none; }
 .cielo-atardecer .st-astro-atardecer,
 .cielo-noche .st-astro-noche { opacity: 1; transform: translateY(0); }
 
+/* fundido a blanco de la parte de arriba, a cualquier hora */
+.fundido-tab {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s ease;
+  background: linear-gradient(180deg, #FFFFFF 0%, rgba(255, 255, 255, .86) 12%, rgba(255, 255, 255, .4) 26%, rgba(255, 255, 255, 0) 40%);
+}
+.lienzo.con-fundido .fundido-tab { opacity: 1; }
+
 /* Guías finas de composición (regla de tercios) */
 .regla-tercios {
   position: absolute; inset: 0; pointer-events: none; opacity: .26;

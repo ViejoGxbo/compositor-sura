@@ -239,9 +239,9 @@ async function quitarRef(notificar = true) {
 /* ---------- estado, historial y borrador ---------- */
 const CAMPOS_S = ['prod','fam','modo','entrega','pz','fondo','cielo','n','people','pets','pal','emo'];
 const foto = () => JSON.stringify({S: Object.fromEntries(CAMPOS_S.map(k => [k, S[k]])), F: {...F}});
-const poner = txt => { const o = JSON.parse(txt); Object.assign(S, JSON.parse(JSON.stringify(o.S))); Object.assign(F, o.F); if (!('ref' in o.F)) delete F.ref; S.done = {}; };
+const poner = txt => { const o = JSON.parse(txt); Object.assign(S, JSON.parse(JSON.stringify(o.S))); Object.assign(F, o.F); if (!('ref' in o.F)) delete F.ref; if (!('sol' in o.F)) F.sol = null; if (!('fundido' in o.F)) F.fundido = false; normCielo(); S.done = {}; };
 const hist = [];
-function cambio(fn) { hist.push(foto()); if (hist.length > 60) hist.shift(); fn(); sincronizar(); pintar(); }
+function cambio(fn) { hist.push(foto()); if (hist.length > 60) hist.shift(); fn(); normCielo(); sincronizar(); pintar(); }
 function deshacer() { if (!hist.length) return; poner(hist.pop()); pintar(); aviso('Cambio deshecho'); }
 function sincronizar() {
   S.pz.e = S.fam !== 'spot';
@@ -268,7 +268,7 @@ const cieloTxt = () => F.sol && /^(dia|atardecer)$/.test(S.cielo) ? `${CIELO_T[S
 function pintarFrase() {
   const choque = M.choqueTexto(), gente = !!M.avisoGente();
   let h = `Quiero ${ficha('fam', FAM_T[S.fam])} donde ${F.acc.trim() ? ficha('acc', F.acc.trim()) : ficha('acc', 'escribe qué pasa', 'vacia')}. `;
-  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', cieloTxt())}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
+  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', cieloTxt())} y ${ficha('fundido', F.fundido ? 'con la parte de arriba fundida a blanco' : 'sin fundido arriba')}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
   h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
   if (S.fam !== 'spot') h += `La toma es ${ficha('toma', tomaTxt())}. `;
   h += `La luz es ${ficha('luz', LUZ[F.luz || ''][0])}. `;
@@ -514,7 +514,7 @@ function escenarioSvg(id) {
 }
 
 /* Esqueleto persistente del tablero jugable: cielo tocable, sol arrastrable, 6 casillas y fichas Phosphor */
-const CIELOS_CICLO = ['dia', 'atardecer', 'noche', 'blanco'];
+const CIELOS_CICLO = ['dia', 'atardecer', 'noche'];
 const SLOTS_TAB = [
   {id: 'bg-izq', row: 0, col: 0, x: 22, y: 66, libre: 'en la mitad izquierda', toma: 'gpg', txt: 'Fondo · Izq'},
   {id: 'bg-cen', row: 0, col: 1, x: 50, y: 66, libre: 'en el centro',          toma: 'gpg', txt: 'Fondo · Centro'},
@@ -572,7 +572,8 @@ function asegurarLienzo(L) {
   L.innerHTML = `<div class="escena t-normal">
       <div class="lienzo-cielo" aria-hidden="true"><i class="c-dia"></i><i class="c-atardecer"></i><i class="c-noche"></i><i class="c-blanco"></i><i class="c-sol"></i></div>
       <div class="lienzo-stage"></div>
-      <button type="button" class="cielo-tap" data-sky-tap aria-label="Toca el cielo para cambiar entre día, atardecer, noche y fundido a blanco" title="Toca para cambiar el cielo"></button>
+      <div class="fundido-tab" aria-hidden="true"></div>
+      <button type="button" class="cielo-tap" data-sky-tap aria-label="Toca el cielo para cambiar entre día, atardecer y noche" title="Toca para cambiar el cielo"></button>
       <div class="spot-piso" aria-hidden="true"></div>
       <div class="regla-tercios" aria-hidden="true"></div>
       <div class="slots-capa" aria-hidden="true">${SLOTS_TAB.map(s => `<div class="slot-tab${s.row === 0 ? ' is-back' : ''}" data-slot="${s.id}"><span>${s.txt}</span></div>`).join('')}</div>
@@ -701,6 +702,7 @@ function pintarLienzo() {
   const keepShow = L.classList.contains('show-slots') ? ' show-slots' : '';
   L.className = 'lienzo ' + famCls + keepShow;
   aplicarSolTablero(L, solPos());
+  L.classList.toggle('con-fundido', !!F.fundido && S.fam !== 'spot');
   L.style.aspectRatio = `${w}/${h}`;
   L.style.maxWidth = h > w ? `calc(46vh * ${w / h})` : '';
 
@@ -1248,7 +1250,7 @@ function contenidoPop(k) {
         <div class="pie-pop"><button class="btn prim chico" data-listo>Listo</button></div>`;
     }
     case 'fondo': return `<div class="fondos"><button data-set-blanco aria-pressed="${S.fam === 'spot'}" title="Personas u objetos sobre blanco, sin piso, cielo ni escenario."><span class="ph ph-blanco">${ph('selection-slash')}</span><span>Fondo blanco</span></button>${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fam !== 'spot' && S.fondo === v}" title="${esc(f.d)}"><span class="ph ph-stage cielo-${esc(S.cielo || 'dia')}">${escenarioSvg(v, S.cielo || 'dia')}</span><span>${esc(f.n)}</span></button>`).join('')}</div>`;
-    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div><p class="nota">También puedes arrastrar el sol en el tablero: más abajo, más atardecer.</p>${F.sol ? `<div class="pie-pop"><button class="btn linea chico" data-sol-auto>Quitar posición del sol</button></div>` : ''}`;
+    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).filter(([v]) => v !== 'blanco').map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div><p class="nota">También puedes arrastrar el sol en el tablero: más abajo, más atardecer.</p>${F.sol ? `<div class="pie-pop"><button class="btn linea chico" data-sol-auto>Quitar posición del sol</button></div>` : ''}`;
     case 'gente': return `<h4>Personas</h4><div class="conta"><button data-n="-1" aria-label="Una persona menos">−</button><b>${S.pz.p ? S.n : 0}</b><button data-n="1" aria-label="Una persona más">+</button><span class="nota">Exactamente las que aparecen. Ni una más.</span></div>
       ${S.pz.p ? `<h4>Mascotas</h4><div class="chips">${M.PTIPO.map(t => `<button data-addpet="${t}">+ ${t}</button>`).join('')}${S.pets.length ? `<button data-quitarpets>Sin mascotas</button>` : ''}</div>` : ''}
       <p class="nota">Edad, piel, cabello y ropa de cada uno están en «Afinar detalles».</p>`;
@@ -1259,13 +1261,14 @@ function contenidoPop(k) {
     case 'texto': return `<div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
     case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, distTm() === v, cap(t), d, tomaIco(v))).join('')}</div>
       ${creaSeccion()}`;
+    case 'fundido': return `<div class="ops">${op('set-fundido', '', !F.fundido, 'Sin fundido', 'El cielo llega con su color hasta el borde de arriba.', opIco('square'))}${op('set-fundido', '1', !!F.fundido, 'Fundido a blanco', 'La parte de arriba se disuelve en blanco. Sirve de día, al atardecer y de noche.', opIco('gradient'))}</div>`;
     case 'luz': return `<div class="ops">${Object.entries(LUZ).map(([v, [t, d]]) => op('set-luz', v, (F.luz || '') === v, cap(t), d, luzIco(v))).join('')}</div><p class="nota">Siempre en formas planas, como el banco: nada de brillos, degradados de render ni sombras en la cara.</p>`;
     case 'libre': return `<div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
     case 'fmt': return `<div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
   }
   return '';
 }
-const POP_TIT = {fam:'Tipo de ilustración',acc:'¿Qué pasa en la escena?',fondo:'¿Dónde pasa?',cielo:'Cielo',gente:'Personas y mascotas',veh:'Vehículo',emo:'Emoción',texto:'Espacio para el texto',toma:'Toma y ángulo de cámara',luz:'Luz y sombra',libre:'Posición de la acción',fmt:'Formato'};
+const POP_TIT = {fam:'Tipo de ilustración',acc:'¿Qué pasa en la escena?',fondo:'¿Dónde pasa?',cielo:'Cielo',fundido:'Parte de arriba',gente:'Personas y mascotas',veh:'Vehículo',emo:'Emoción',texto:'Espacio para el texto',toma:'Toma y ángulo de cámara',luz:'Luz y sombra',libre:'Posición de la acción',fmt:'Formato'};
 const envolverPop = (k, html) => `<div class="pop-cab"><h4>${esc(POP_TIT[k] || 'Editar')}</h4><button type="button" class="x" data-listo aria-label="Cerrar">×</button></div><div class="pop-cuerpo">${html}</div>`;
 function abrirPop(btn) {
   cerrarPop();
@@ -1394,6 +1397,7 @@ pop.addEventListener('click', e => {
   if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
   if ('setToma' in d) return cambio(() => { if (CREATIVAS[F.toma]) F.crea = F.toma; F.toma = d.setToma; });
   if ('setCrea' in d) return cambio(() => { const c = creaTm(); if (CREATIVAS[F.toma]) F.toma = ''; F.crea = c === d.setCrea ? '' : d.setCrea; });
+  if ('setFundido' in d) return cambio(() => { F.fundido = !!d.setFundido; });
   if ('setLuz' in d) return cambio(() => { F.luz = d.setLuz; });
   if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== creaTm()); return cambio(() => { if (CREATIVAS[F.toma]) F.toma = ''; F.crea = l[Math.floor(Math.random() * l.length)]; }); }
 });
@@ -1455,6 +1459,7 @@ $('#afinar').addEventListener('click', e => {
   if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
   if ('setToma' in d) return cambio(() => { if (CREATIVAS[F.toma]) F.crea = F.toma; F.toma = d.setToma; });
   if ('setCrea' in d) return cambio(() => { const c = creaTm(); if (CREATIVAS[F.toma]) F.toma = ''; F.crea = c === d.setCrea ? '' : d.setCrea; });
+  if ('setFundido' in d) return cambio(() => { F.fundido = !!d.setFundido; });
   if ('setLuz' in d) return cambio(() => { F.luz = d.setLuz; });
   if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== creaTm()); return cambio(() => { if (CREATIVAS[F.toma]) F.toma = ''; F.crea = l[Math.floor(Math.random() * l.length)]; }); }
   if (d.path && d.v !== undefined) return cambio(() => ponerRuta(d.path, d.v));
@@ -1552,6 +1557,7 @@ $('#prompt').addEventListener('click', e => {
 $('#bDeshacer').addEventListener('click', deshacer);
 $('#bSorpresa').addEventListener('click', () => cambio(() => {
   const prods = Object.keys(M.PROD).filter(p => p !== S.prod && p !== 'Libre');
+  F.fundido = false;
   aplicarProducto(prods[Math.floor(Math.random() * prods.length)]);
   M.RAND.escena(); M.RAND.fondo(); M.RAND.personas(); if (S.pz.v) M.RAND.vehiculo();
   for (let i = 0; i < 40 && !lugarCabe(); i++) M.RAND.fondo();
@@ -1561,7 +1567,7 @@ $('#bSorpresa').addEventListener('click', () => cambio(() => {
 }));
 $('#bBiblio').addEventListener('click', panelBiblio);
 $('#bGpt').addEventListener('click', panelGpt);
-$('#marca').addEventListener('click', e => { e.preventDefault(); quitarRef(false); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.toma = ''; F.crea = ''; F.luz = ''; F.sol = null; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
+$('#marca').addEventListener('click', e => { e.preventDefault(); quitarRef(false); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.toma = ''; F.crea = ''; F.luz = ''; F.sol = null; F.fundido = false; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
 
 // Eventos de la sección plegable "Partir de una imagen (opcional)"
 $('#refToggle')?.addEventListener('click', () => { refAbierto = !refAbierto; pintarRef(); });

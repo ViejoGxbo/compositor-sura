@@ -42,7 +42,7 @@ function escena() {
   const vtR = S.pz && S.pz.v ? sin(F.vtipo || '') : '', motoR = /moto|scooter/.test(vtR);
   const prodR = (/^(Moto|Seguro de carro|Paseo en carretera|Asistencia)$/.test(S.prod) && !vtR) || (S.prod === 'Moto' && vtR && !motoR) || (/^(Seguro de carro|Paseo en carretera)$/.test(S.prod) && motoR) ? '' : S.prod;
   const texto = sin([prodR, F.acc, F.esc, S.pz && S.pz.v ? F.vtipo : '', S.fondo, (S.pets || []).map(p => p.tipo).join(' ')].join(' '));
-  return {S, F, fam: S.fam, fondo: S.fam === 'spot' ? '' : S.fondo, cielo: S.fam === 'spot' ? '' : S.cielo,
+  return {S, F, fam: S.fam, fondo: S.fam === 'spot' ? '' : S.fondo, cielo: S.fam === 'spot' ? '' : F.fundido && S.cielo === 'dia' ? 'blanco' : S.cielo,
     dist: S.fam === 'spot' ? '' : DIST[dist] || '', crea: S.fam === 'spot' ? '' : crea, texto,
     palabras: texto.split(/[^a-zñ]+/).filter(p => p.length > 3 && !VACIAS.has(p)),
     gente: !!(S.pz && S.pz.p), veh: S.pz && S.pz.v ? sin(F.vtipo) : '', n: S.n || 0, pets: (S.pets || []).length};
@@ -104,7 +104,7 @@ function elegir() {
 function cieloGrano() {
   const S = window.Motor.S, F = window.Motor.F;
   if (S.fam === 'spot') return '';
-  return /c_contraluz/.test((F.crea || '') + (F.toma || '')) ? 'atardecer' : ({dia: 1, atardecer: 1, noche: 1, blanco: 1}[S.cielo] ? S.cielo : 'dia');
+  return /c_contraluz/.test((F.crea || '') + (F.toma || '')) ? 'atardecer' : (F.fundido && S.cielo === 'dia' ? 'blanco' : {dia: 1, atardecer: 1, noche: 1, blanco: 1}[S.cielo] ? S.cielo : 'dia');
 }
 const ROL = {tema: 'Tema', comp: 'Composición'};
 const ICO_BAJAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
@@ -139,7 +139,7 @@ window.refsBanco = caja => {
   const paso = caja.querySelector('.paso:not([data-id="inicio"])');
   if (!paso || caja.querySelector('.refs-banco')) return;
   // si la escena cambió, vuelve a la primera pareja
-  const M = window.Motor, f = JSON.stringify([M.S.prod, M.S.fam, M.S.fondo, M.S.cielo, M.F.toma, M.F.crea, M.F.acc, M.S.pz, M.F.vtipo, (M.S.pets || []).length, M.S.n]);
+  const M = window.Motor, f = JSON.stringify([M.S.prod, M.S.fam, M.S.fondo, M.S.cielo, M.F.fundido, M.F.toma, M.F.crea, M.F.acc, M.S.pz, M.F.vtipo, (M.S.pets || []).length, M.S.n]);
   if (f !== firma) { firma = f; pagina = 0; }
   // en la entrega de un solo paso va como paso 2; en varios pasos, debajo del botón del primero
   const texto = paso.querySelector('.e-refs-texto'), despues = paso.querySelector('.e-despues');
