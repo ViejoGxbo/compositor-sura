@@ -2,94 +2,33 @@
 const M = window.Motor, S = M.S, F = M.F;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const leerLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const BORRADOR = 'sura-v2-borrador', BIBLIO = 'sura-v2-biblioteca';
 
-/* ---------- textos de la frase ---------- */
-const FONDO_ART = {calle:'una calle de barrio',avenida:'una avenida urbana',aerea:'una ciudad vista desde arriba',rural:'una carretera rural',playa:'la playa',atardecer:'la naturaleza al atardecer',contrapicado:'unas fachadas vistas desde abajo',marco:'una vista desde un balcón',interior:'un interior',cabina:'el interior de un carro, visto desde el asiento de atrás',frente:'una carretera, con el carro de frente',parabrisas:'un carro visto de frente y de cerca'};
 const CIELO_T = {dia:'de día',atardecer:'al atardecer',blanco:'con el cielo fundido a blanco',noche:'de noche'};
 const FAM_T = {spot:'una ilustración suelta',vineta:'una escena en viñeta',banner:'un banner completo'};
 const TXT_T = {'':'sin texto','mitad izquierda':'a la izquierda','parte superior':'arriba','mitad derecha':'a la derecha'};
 const LIB_T = {'en la mitad izquierda':'a la izquierda','en el centro':'al centro','en la mitad derecha':'a la derecha'};
-const TOMAS = {
-  '':  ['según la escena', 'ChatGPT elige la distancia.', ''],
-  gpg: ['gran plano general', 'El lugar manda; las personas se ven pequeñas.', 'GRAN PLANO GENERAL: cámara lejos; el lugar es el protagonista y las personas ocupan solo entre el 10 y el 20 % de la altura de la imagen, de cuerpo entero.'],
-  pg:  ['plano general', 'Cuerpo entero, con su entorno alrededor.', 'PLANO GENERAL: personas de cuerpo entero ocupando entre el 30 y el 45 % de la altura, con su entorno visible alrededor.'],
-  pa:  ['plano americano', 'De las rodillas para arriba.', 'PLANO AMERICANO: personas cortadas a la altura de las rodillas por el borde inferior, ocupando cerca del 70 % de la altura; el fondo se ve detrás.'],
-  pm:  ['plano medio', 'De la cintura para arriba.', 'PLANO MEDIO: personas de la cintura para arriba, cortadas por el borde inferior, ocupando entre el 60 y el 80 % de la altura; el fondo se ve detrás, más simple.'],
-  pp:  ['primer plano', 'Cara y hombros, muy cerca.', 'PRIMER PLANO: cara y hombros de la persona principal, ocupando gran parte de la altura; el fondo se reduce a pocas formas planas y simples.'],
-  pd:  ['plano detalle', 'Manos u objeto, muy de cerca.', 'PLANO DETALLE: muy de cerca sobre las manos o el objeto de la acción; las personas no se ven completas.']
-};
-const CORTA = /^(pa|pm|pp|pd|c_ras|c_hombro|c_capas|c_mascota|c_angular|c_retrovisor)$/;
-/* Tomas creativas: ángulos y encuadres que rompen la toma de siempre (se guardan en F.crea, aparte de la distancia en F.toma) */
-const CREATIVAS = {
-  c_contra:  ['desde abajo', 'La cámara mira hacia arriba: se ven imponentes contra el cielo.', 'CONTRAPICADO: la cámara está baja, a la altura de las rodillas, mirando hacia arriba; las personas y el vehículo se ven grandes contra un cielo amplio que ocupa buena parte del cuadro y el horizonte queda muy bajo. Proporciones reales, sin deformar.'],
-  c_picado:  ['desde arriba', 'Cámara alta: se ve el piso y el recorrido.', 'PICADO: la cámara está alta, como desde un segundo piso, mirando en diagonal hacia abajo; se ve mucho piso alrededor (calle, arena o pasto) y las personas de cuerpo entero, un poco escorzadas; casi no se ve el cielo.'],
-  c_cenital: ['cenital', 'Totalmente desde arriba, muy gráfica.', 'CENITAL: la cámara está justo encima y mira recto hacia abajo; se ven techos, cabezas y hombros, y el piso es un plano de color con formas gráficas (líneas de la calle, olas, caminos); sin cielo ni horizonte. Sombras planas y cortas.'],
-  c_ras:     ['a ras del suelo', 'Cámara pegada al piso; lo cercano se ve enorme.', 'A RAS DEL SUELO: la cámara está casi en el piso; en primer plano, grandes y cortados por el borde inferior, pasto, arena, una llanta o unos zapatos; la acción se ve detrás, más pequeña. Todo en color plano, sin desenfoque.'],
-  c_hombro:  ['por encima del hombro', 'Vemos lo que mira una persona, desde detrás.', 'POR ENCIMA DEL HOMBRO: en primer plano, de espaldas y cortados por el borde, la cabeza y el hombro de una de las personas; más allá, en plano medio, lo que está mirando (la otra persona, el vehículo o el lugar).'],
-  c_marco:   ['a través de un marco', 'Una ventana, puerta o follaje enmarca la escena.', 'A TRAVÉS DE UN MARCO: un elemento plano y más oscuro en primer plano (marco de ventana, puerta, arco o follaje del banco) rodea la escena por dos o más bordes; la acción se ve a través de él, más clara. El marco no tapa ninguna cara.'],
-  c_aire:    ['pequeño con mucho aire', 'Personas en un tercio y mucho espacio libre.', 'MUCHO AIRE: las personas y el vehículo son pequeños (10 a 15 % de la altura) y van en un tercio del cuadro; el resto es un fondo amplio y sencillo (cielo, mar o campo) que da calma.'],
-  c_capas:   ['objeto en primer plano', 'Un objeto grande adelante y la acción detrás.', 'CAPAS: en primer plano, grande y cortado por un borde lateral, un objeto que cuenta la historia (una maleta, una planta, un casco o la casa de la mascota); la acción ocurre detrás, en plano general. El objeto no tapa ninguna cara.'],
-  c_friso:   ['de perfil, tipo friso', 'Escena vista de lado, como una franja.', 'FRISO LATERAL: vista completamente de perfil, sin perspectiva fuerte; personas y vehículo alineados sobre la misma línea de piso, como una franja horizontal, con el fondo en capas planas paralelas.'],
-  c_mascota: ['a la altura de la mascota', 'La cámara baja a los ojos del perro o el gato.', 'PUNTO DE VISTA DE LA MASCOTA: la cámara está a la altura de los ojos de la mascota; ella se ve grande en primer plano y las personas se ven desde abajo, completas o cortadas a la altura del pecho.'],
-  c_ojopez:     ['ojo de pez', 'Todo curvo y envolvente, como un lente redondo.', 'OJO DE PEZ: lente muy gran angular; el horizonte y las líneas rectas (calle, casas, postes) se curvan como una burbuja alrededor del centro, y lo que está en el centro (la acción) se ve más grande. La curva va en el dibujo, con color plano y línea fina, sin efectos de lente, brillos ni viñeta oscura. Las personas mantienen proporciones adultas aunque estén cerca del centro.'],
-  c_velocidad:  ['velocidad', 'Líneas de movimiento: todo se ve rápido.', 'VELOCIDAD: la escena transmite movimiento rápido; detrás del vehículo o de las personas, líneas finas azul marino horizontales y paralelas (líneas de velocidad), el fondo se alarga en franjas planas de color, y el pelo, la ropa y las hojas se mueven en la misma dirección. Nada borroso ni con desenfoque: el movimiento se dibuja con líneas y formas planas. El sujeto mira hacia el espacio libre del cuadro.'],
-  c_inclinada:  ['inclinada', 'El cuadro va ladeado: más energía y dinamismo.', 'TOMA INCLINADA: el horizonte y todo el cuadro van inclinados unos 12 grados (plano holandés), lo que da energía y movimiento; personas y vehículo siguen apoyados en su piso inclinado, sin caerse ni deformarse.'],
-  c_angular:    ['gran angular cercano', 'Muy cerca y amplio: lo de adelante se ve enorme.', 'GRAN ANGULAR CERCANO: cámara muy cerca de la acción con un lente amplio; lo más cercano (una mano, la trompa del carro, la cara de la mascota) se ve grande y lo de atrás se aleja rápido, con líneas de fuga muy marcadas. Proporciones creíbles, sin caricatura.'],
-  c_forzada:    ['perspectiva forzada', 'Juego de tamaños: algo cercano parece gigante.', 'PERSPECTIVA FORZADA: un juego visual de escala; algo pequeño y muy cerca de la cámara (una llave, un casco, un carro de juguete, una mano) parece del mismo tamaño que las personas o el vehículo que están lejos, como si interactuaran. Todo en el mismo estilo plano del banco.'],
-  c_retrovisor: ['en el espejo retrovisor', 'La escena se ve dentro del espejo del carro.', 'EN EL ESPEJO RETROVISOR: en primer plano, grande y cortado por los bordes, el espejo lateral del carro; dentro del espejo, en un recorte limpio y en color plano (sin reflejos ni brillos), se ve la acción o las personas. Fuera del espejo, el fondo sencillo y más claro.'],
-  c_planeta:    ['planeta pequeño', 'El piso se vuelve un mundo redondo.', 'PLANETA PEQUEÑO: el piso se curva hasta formar un pequeño planeta redondo visto desde arriba, con casas, árboles y caminos alrededor del borde; las personas y el vehículo van sobre él, de pie y a escala con su mundo; el cielo rodea todo. Ilustración plana del banco, sin fotografía.'],
-  c_isometrica: ['isométrica', 'Vista en diagonal desde arriba, como una maqueta.', 'ISOMÉTRICA: vista en diagonal desde arriba, sin punto de fuga (líneas paralelas a 30 grados), como una maqueta o un diorama recortado; se ve el piso, el vehículo y las personas pequeños, con el escenario cortado en un bloque limpio.'],
-  c_contraluz:  ['contraluz', 'Siluetas oscuras contra un cielo brillante.', 'CONTRALUZ: el sol bajo detrás de la acción; personas, vehículo y árboles casi como siluetas planas de color índigo o azul marino, con muy pocos detalles internos, contra un cielo amplio en degradado cálido; sombras largas hacia la cámara. Sin halos ni destellos.'],
-  c_radial:     ['zoom radial', 'Líneas que salen del centro: foco total en la acción.', 'ZOOM RADIAL: líneas finas azul marino y franjas planas salen desde el centro hacia los bordes, como un estallido, y llevan la mirada a la acción, que está nítida en el centro. Nada borroso: el efecto se dibuja con líneas y color plano.']
-};
-Object.assign(TOMAS, CREATIVAS);
-// ── Luz y sombra: integra las figuras con la luz del ambiente, siempre en formas planas ──
-const LUZ = {
-  '':        ['plana, como el banco', 'Color plano con una sombra suave bajo los pies. Lo más fiel al banco.'],
-  integrada: ['integrada al ambiente', 'Sombras proyectadas y un lado con luz, según el cielo y el lugar.'],
-  marcada:   ['con contraste', 'Sol fuerte: sombras largas y planos de sombra más marcados.']
-};
-const distTm = () => S.fam === 'spot' || CREATIVAS[F.toma] ? '' : (F.toma || '');
-const creaTm = () => S.fam === 'spot' ? '' : (CREATIVAS[F.crea] ? F.crea : CREATIVAS[F.toma] ? F.toma : '');
 const tomaTxt = () => { const d = distTm(), c = creaTm(); return c ? (d ? TOMAS[d][0] + ', ' + TOMAS[c][0] : TOMAS[c][0]) : TOMAS[d][0]; };
-const creativasDisp = () => Object.keys(CREATIVAS).filter(k => (k !== 'c_mascota' || (S.pz.p && S.pets.length)) && (k !== 'c_retrovisor' || S.pz.v));
-function creaIco(k) {
-  const fig = (x, y, s = 1) => `<circle cx="${x}" cy="${y}" r="${2.6 * s}" fill="currentColor"/><path d="M${x - 2.4 * s} ${y + 12 * s} V${y + 4 * s} H${x + 2.4 * s} V${y + 12 * s}" fill="currentColor"/>`;
-  const marco = '<rect x="2" y="2" width="40" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>';
-  const d = {
-    c_contra:  `<path d="M6 26 L22 8 L38 26" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>${fig(17, 9, 1.25)}${fig(27, 11, 1.1)}`,
-    c_picado:  `<path d="M6 8 L22 24 L38 8" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>${fig(17, 11, .8)}${fig(25, 12, .75)}`,
-    c_cenital: `<circle cx="16" cy="15" r="4" fill="currentColor"/><circle cx="16" cy="15" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="29" cy="15" r="4" fill="currentColor"/><circle cx="29" cy="15" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/>`,
-    c_ras:     `${fig(30, 8, .6)}<path d="M2 28 q4 -12 6 0 q3 -10 6 0 q3 -14 6 0" fill="currentColor"/>`,
-    c_hombro:  `${fig(30, 9, .75)}<circle cx="11" cy="16" r="6" fill="currentColor"/><path d="M2 28 Q4 20 11 21 Q18 20 20 28Z" fill="currentColor"/>`,
-    c_marco:   `<path d="M2 2 H42 V28 H2Z M9 7 V24 H35 V7Z" fill="currentColor" fill-rule="evenodd" opacity=".55"/>${fig(22, 11, .7)}`,
-    c_aire:    `<path d="M2 22 H42" stroke="currentColor" stroke-width="1"/>${fig(34, 15, .45)}`,
-    c_capas:   `<rect x="2" y="9" width="11" height="19" rx="2" fill="currentColor" opacity=".55"/>${fig(26, 10, .8)}`,
-    c_friso:   `<path d="M2 23 H42" stroke="currentColor" stroke-width="1.4"/>${fig(10, 11, .7)}${fig(17, 11, .7)}<rect x="23" y="14" width="15" height="7" rx="2" fill="currentColor"/>`,
-    c_mascota: `<ellipse cx="14" cy="21" rx="9" ry="5" fill="currentColor"/><circle cx="22" cy="16" r="4" fill="currentColor"/>${fig(33, 5, .7)}`,
-    c_ojopez:     `<path d="M3 20 Q22 4 41 20" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 28 Q22 16 36 28" fill="none" stroke="currentColor" stroke-width="1"/>${fig(22, 9, .8)}`,
-    c_velocidad:  `<path d="M4 10 H14 M2 15 H16 M5 20 H15" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="19" y="12" width="19" height="8" rx="3" fill="currentColor"/><circle cx="23" cy="22" r="2.4" fill="currentColor"/><circle cx="34" cy="22" r="2.4" fill="currentColor"/>`,
-    c_inclinada:  `<path d="M3 24 L41 14" stroke="currentColor" stroke-width="1.4"/><g transform="rotate(-14 22 15)">${fig(18, 7, .8)}${fig(26, 7, .8)}</g>`,
-    c_angular:    `<path d="M22 14 L2 28 M22 14 L42 28 M22 14 L2 2 M22 14 L42 2" stroke="currentColor" stroke-width=".8" stroke-dasharray="2 2"/><circle cx="12" cy="22" r="6" fill="currentColor"/>${fig(28, 9, .45)}`,
-    c_forzada:    `${fig(30, 10, .5)}<circle cx="13" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M17 19 L23 25" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
-    c_retrovisor: `<rect x="7" y="6" width="30" height="18" rx="9" fill="none" stroke="currentColor" stroke-width="2"/>${fig(22, 9, .55)}`,
-    c_planeta:    `<circle cx="22" cy="19" r="8" fill="currentColor"/>${fig(22, 3, .4)}<path d="M12 12 l-3 -3 M32 12 l3 -3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
-    c_isometrica: `<path d="M22 6 L38 14 L22 22 L6 14 Z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 14 V18 L22 26 L38 18 V14" fill="none" stroke="currentColor" stroke-width="1"/><rect x="18" y="11" width="8" height="5" fill="currentColor"/>`,
-    c_contraluz:  `<circle cx="22" cy="18" r="9" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2 22 H42" stroke="currentColor" stroke-width="1"/>${fig(16, 9, .8)}${fig(25, 10, .7)}`,
-    c_radial:     `<path d="M22 15 L3 3 M22 15 L41 3 M22 15 L3 27 M22 15 L41 27 M22 15 L2 15 M22 15 L42 15 M22 15 L22 2 M22 15 L22 28" stroke="currentColor" stroke-width=".8"/><circle cx="22" cy="15" r="5" fill="currentColor"/>`
-  }[k] || '';
-  return `<svg viewBox="0 0 44 30" aria-hidden="true">${marco}${d}</svg>`;
-}
+const ph = (n, cls = '') => `<i class="ph-duotone ph-${n}${cls ? ' ' + cls : ''}" aria-hidden="true"></i>`;
+const opIco = n => `<span class="op-ico">${ph(n)}</span>`;
+const VEH_ICO = {'sedán':'car','hatchback':'car','SUV':'car-profile','camioneta pick-up':'truck','van familiar':'van','moto urbana':'motorcycle','moto scooter':'moped','grúa de plataforma':'truck-trailer'};
+const PET_ICO = {perro:'dog',gato:'cat',loro:'bird',conejo:'rabbit'};
+const FONDO_ICO = {calle:'house-line',avenida:'buildings',aerea:'map-trifold',rural:'mountains',playa:'umbrella',atardecer:'sun-horizon',contrapicado:'city',marco:'frame-corners',interior:'armchair',cabina:'steering-wheel',frente:'car-simple',parabrisas:'users-three'};
+const CREA_ICO = {
+  c_contra:'arrow-fat-up', c_picado:'arrow-fat-down', c_cenital:'crosshair', c_ras:'plant',
+  c_hombro:'users', c_marco:'frame-corners', c_aire:'wind', c_capas:'stack',
+  c_friso:'arrows-horizontal', c_mascota:'paw-print', c_ojopez:'aperture', c_velocidad:'lightning',
+  c_inclinada:'compass', c_angular:'arrows-out', c_forzada:'scales', c_retrovisor:'car-simple',
+  c_planeta:'globe-hemisphere-west', c_isometrica:'cube', c_contraluz:'sun-horizon', c_radial:'asterisk'
+};
+function creaIco(k) { return ph(CREA_ICO[k] || 'camera'); }
 const BARBAS = ['sin barba', 'barba de tres días', 'barba corta', 'barba completa', 'bigote', 'candado'];
 const PELOS = [['', 'Libre'], 'negro', 'castaño oscuro', 'castaño claro', 'rubio', 'pelirrojo', 'gris', 'teñido de aqua', 'teñido de coral'];
 const ACCES = ['gafas de sol', 'gorra', 'sombrero', 'pañoleta en la cabeza', 'aretes', 'collar', 'reloj', 'audífonos de diadema', 'bufanda'];
 const ESTILOS_ROPA = [['', 'Libre'], 'casual', 'deportivo', 'elegante', 'de oficina', 'de trabajo', 'playero'];
 const conBarba = p => p.gen !== 'mujer' && !/bebé|niño/.test(p.edad);
-const ZONA_TXT = {'mitad izquierda': 'el 40 % izquierdo de la imagen (de arriba abajo)', 'mitad derecha': 'el 40 % derecho de la imagen (de arriba abajo)', 'parte superior': 'el 30 % superior de la imagen (de lado a lado)'};
 const FEM = /moto|grúa|van|camioneta/;
 const sinHex = t => t.replace(/ \(#.*\)/, '');
 const hexDe = t => (t.match(/#[0-9A-F]{6}/i) || [t === 'blanco' ? '#FFFFFF' : '#0332C6'])[0];
@@ -101,10 +40,206 @@ const genteTxt = () => {
 };
 const emoTxt = () => S.emo.length ? S.emo.join(' y ') : 'calidez';
 
+/* ---------- imagen de referencia del usuario (solo local, IndexedDB + memoria) ---------- */
+const REF_MAX_BYTES = 15 * 1024 * 1024;
+const REF_MAX_LADO = 1600;
+const REF_DB_NOM = 'sura-compositor-ref', REF_DB_STORE = 'imagenes', REF_DB_KEY = 'actual';
+const REF_FMT_BTN = {banner: 'Banner 2:1', '16:9': '16:9', '1:1': '1:1', '4:5': '4:5', '9:16': '9:16'};
+let refUrl = '', refMem = null, refAbierto = false, refError = '';
+function refPonerUrl(blob) {
+  if (refUrl && refUrl.startsWith('blob:')) { try { URL.revokeObjectURL(refUrl); } catch (e) {} }
+  refMem = blob || null;
+  refUrl = !blob ? '' : typeof blob === 'string' ? blob : URL.createObjectURL(blob);
+}
+function refDBAbrir() {
+  return new Promise((ok, mal) => {
+    if (typeof indexedDB === 'undefined') return mal(new Error('sin idb'));
+    const req = indexedDB.open(REF_DB_NOM, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(REF_DB_STORE)) db.createObjectStore(REF_DB_STORE);
+    };
+    req.onsuccess = () => ok(req.result);
+    req.onerror = () => mal(req.error);
+  });
+}
+async function refDBGuardar(val) {
+  try {
+    const db = await refDBAbrir();
+    await new Promise((ok, mal) => {
+      const tx = db.transaction(REF_DB_STORE, 'readwrite');
+      tx.objectStore(REF_DB_STORE).put(val, REF_DB_KEY);
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.onerror = () => { db.close(); mal(tx.error); };
+    });
+  } catch (e) { /* respaldo solo en memoria (refMem) */ }
+}
+async function refDBLeer() {
+  try {
+    const db = await refDBAbrir();
+    return await new Promise((ok, mal) => {
+      const tx = db.transaction(REF_DB_STORE, 'readonly');
+      const r = tx.objectStore(REF_DB_STORE).get(REF_DB_KEY);
+      r.onsuccess = () => { db.close(); ok(r.result || null); };
+      r.onerror = () => { db.close(); mal(r.error); };
+    });
+  } catch (e) { return refMem; }
+}
+async function refDBBorrar() {
+  try {
+    const db = await refDBAbrir();
+    await new Promise((ok, mal) => {
+      const tx = db.transaction(REF_DB_STORE, 'readwrite');
+      tx.objectStore(REF_DB_STORE).delete(REF_DB_KEY);
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.onerror = () => { db.close(); mal(tx.error); };
+    });
+  } catch (e) {}
+}
+function formatoMasCercano(w, h) {
+  if (!w || !h) return 'banner';
+  const r = w / h;
+  let best = 'banner', bestD = 1e9;
+  Object.entries(AR).forEach(([k, [aw, ah]]) => {
+    const d = Math.abs(Math.log(r) - Math.log(aw / ah));
+    if (d < bestD) { bestD = d; best = k; }
+  });
+  return best;
+}
+window.refUsuario = () => (F.ref && F.ref.usar && refUrl)
+  ? {usar: true, toma: REF_TOMAS[F.ref.toma] ? F.ref.toma : 'todo', url: refUrl, ancho: F.ref.ancho, alto: F.ref.alto}
+  : null;
+function pintarRef() {
+  const sec = $('#refSec'), tog = $('#refToggle'), sub = $('#refSub'), badge = $('#refBadge'), cuerpo = $('#refCuerpo');
+  if (!sec || !tog || !cuerpo) return;
+  const activa = !!(F.ref && F.ref.usar);
+  const toma = activa && REF_TOMAS[F.ref.toma] ? F.ref.toma : 'todo';
+  sec.classList.toggle('activa', activa);
+  tog.setAttribute('aria-expanded', String(refAbierto));
+  if (badge) {
+    badge.hidden = !activa;
+    if (activa) badge.textContent = `Activa · ${REF_TOMAS[toma].n}`;
+  }
+  if (sub) {
+    sub.textContent = activa
+      ? `${F.ref.ancho}×${F.ref.alto} px · ChatGPT toma ${REF_TOMAS[toma].n.toLowerCase()}`
+      : 'Sube una foto, boceto o captura como guía para ChatGPT';
+  }
+  cuerpo.hidden = !refAbierto;
+  if (!refAbierto) return;
+
+  const errHtml = refError ? `<p class="ref-err" role="alert" aria-live="polite">${ph('warning-circle')}<span>${esc(refError)}</span></p>` : '';
+  if (!activa) {
+    cuerpo.innerHTML = `
+      <button type="button" class="ref-drop" id="refDrop">
+        ${ph('upload-simple')}
+        <b>Suelta tu imagen aquí o elige un archivo</b>
+        <span>Foto, boceto a mano o captura · JPG, PNG o WEBP (hasta 15 MB)</span>
+      </button>
+      ${errHtml}
+      <p class="ref-priv">${ph('lock-simple')}<span>Tu imagen se queda en este equipo; no se sube a ningún lado.</span></p>`;
+    return;
+  }
+
+  const sug = formatoMasCercano(F.ref.ancho, F.ref.alto);
+  const orient = F.ref.alto > F.ref.ancho * 1.05 ? 'vertical' : F.ref.ancho > F.ref.alto * 1.05 ? 'horizontal' : 'cuadrada';
+  const sugHtml = sug && sug !== F.fmt
+    ? `<div class="ref-aviso-fmt"><span>Tu imagen es ${orient} (${F.ref.ancho}×${F.ref.alto}). El formato más cercano es <b>${esc(M.FMTN[sug])}</b>.</span><button type="button" data-ref-fmt="${sug}">Usar ${esc(REF_FMT_BTN[sug] || sug)}</button></div>`
+    : '';
+  const miniHtml = refUrl
+    ? `<img class="ref-mini" src="${refUrl}" alt="Miniatura de tu imagen de referencia">`
+    : `<div class="ref-mini" aria-hidden="true"></div>`;
+
+  cuerpo.innerHTML = `
+    <div class="ref-prev">
+      ${miniHtml}
+      <div class="ref-prev-info">
+        <div class="ref-prev-meta"><b>Imagen de referencia cargada</b><span>${F.ref.ancho}×${F.ref.alto} px</span></div>
+        <div class="ref-prev-acc">
+          <button type="button" class="btn linea" data-ref-cambiar>${ph('arrows-clockwise')}Cambiar</button>
+          <button type="button" class="btn linea btn-quitar" data-ref-quitar>${ph('trash')}Quitar</button>
+        </div>
+      </div>
+    </div>
+    ${errHtml}
+    <p class="ref-priv">${ph('lock-simple')}<span>Tu imagen se queda en este equipo; no se sube a ningún lado.</span></p>
+    <div class="ref-toma-sec">
+      <span class="lbl">¿Qué debe tomar ChatGPT de tu imagen?</span>
+      <div class="chips" role="group" aria-label="Qué tomar de tu imagen de referencia">
+        ${Object.entries(REF_TOMAS).map(([k, o]) => `<button type="button" data-ref-toma="${k}" aria-pressed="${toma === k}">${esc(o.n)}</button>`).join('')}
+      </div>
+      <p class="ref-toma-desc">${esc(REF_TOMAS[toma].d)}</p>
+    </div>
+    ${sugHtml}
+    <label class="ref-calco-row">
+      <span>${ph('stack')}Ver mi imagen encima</span>
+      <input type="checkbox" class="ref-switch" id="refCalco" ${F.ref.calco ? 'checked' : ''} aria-label="Ver mi imagen encima del tablero al 35 % de opacidad">
+    </label>`;
+}
+async function cargarRefArchivo(archivo) {
+  if (!archivo) return;
+  refError = '';
+  const tipoOk = /^image\/(jpeg|png|webp)$/i.test(archivo.type || '') || (!archivo.type && /\.(jpe?g|png|webp)$/i.test(archivo.name || ''));
+  if (!tipoOk) {
+    refError = 'Ese archivo no es una imagen. Usa JPG, PNG o WEBP.';
+    refAbierto = true;
+    pintarRef();
+    return;
+  }
+  if (archivo.size > REF_MAX_BYTES) {
+    refError = 'La imagen pesa más de 15 MB.';
+    refAbierto = true;
+    pintarRef();
+    return;
+  }
+  const tmpUrl = URL.createObjectURL(archivo);
+  try {
+    const img = await cargarImg(tmpUrl);
+    const ow = img.naturalWidth || img.width, oh = img.naturalHeight || img.height;
+    if (!ow || !oh) throw new Error('vacía');
+    const k = Math.min(1, REF_MAX_LADO / Math.max(ow, oh));
+    const nw = Math.max(1, Math.round(ow * k)), nh = Math.max(1, Math.round(oh * k));
+    const c = document.createElement('canvas');
+    c.width = nw; c.height = nh;
+    const g = c.getContext('2d');
+    g.fillStyle = '#FFFFFF';
+    g.fillRect(0, 0, nw, nh);
+    g.drawImage(img, 0, 0, nw, nh);
+    const blob = await new Promise(res => {
+      if (typeof c.toBlob === 'function') c.toBlob(b => res(b || c.toDataURL('image/jpeg', .85)), 'image/jpeg', .85);
+      else res(c.toDataURL('image/jpeg', .85));
+    });
+    refPonerUrl(blob);
+    await refDBGuardar(blob);
+    const prevToma = F.ref && REF_TOMAS[F.ref.toma] ? F.ref.toma : 'todo';
+    const prevCalco = !!(F.ref && F.ref.calco);
+    refAbierto = true;
+    cambio(() => { F.ref = {usar: true, toma: prevToma, ancho: ow, alto: oh, calco: prevCalco}; });
+    aviso('Imagen de referencia lista');
+  } catch (e) {
+    refError = 'Ese archivo no es una imagen. Usa JPG, PNG o WEBP.';
+    refAbierto = true;
+    pintarRef();
+  } finally {
+    URL.revokeObjectURL(tmpUrl);
+  }
+}
+async function quitarRef(notificar = true) {
+  refError = '';
+  refPonerUrl(null);
+  await refDBBorrar();
+  if (notificar) {
+    cambio(() => { delete F.ref; });
+    aviso('Imagen de referencia quitada');
+  } else {
+    delete F.ref;
+  }
+}
+
 /* ---------- estado, historial y borrador ---------- */
 const CAMPOS_S = ['prod','fam','modo','entrega','pz','fondo','cielo','n','people','pets','pal','emo'];
 const foto = () => JSON.stringify({S: Object.fromEntries(CAMPOS_S.map(k => [k, S[k]])), F: {...F}});
-const poner = txt => { const o = JSON.parse(txt); Object.assign(S, JSON.parse(JSON.stringify(o.S))); Object.assign(F, o.F); S.done = {}; };
+const poner = txt => { const o = JSON.parse(txt); Object.assign(S, JSON.parse(JSON.stringify(o.S))); Object.assign(F, o.F); if (!('ref' in o.F)) delete F.ref; S.done = {}; };
 const hist = [];
 function cambio(fn) { hist.push(foto()); if (hist.length > 60) hist.shift(); fn(); sincronizar(); pintar(); }
 function deshacer() { if (!hist.length) return; poner(hist.pop()); pintar(); aviso('Cambio deshecho'); }
@@ -146,9 +281,17 @@ function pintarFrase() {
   const av = [];
   const g = M.avisoGente();
   if (g) av.push(`<div class="aviso"><span>${esc(g)}</span><button data-fix="gente">Usar ${M.contarGente()} ${M.contarGente() === 1 ? 'persona' : 'personas'}</button></div>`);
+  if (S.pz.p && !S.pz.v && accMencionaVeh()) av.push('<div class="aviso"><span>La acción habla de un vehículo, pero la escena no tiene ninguno.</span><button data-fix="accion">Cambiar la acción</button><button data-fix="veh">Agregar el vehículo</button></div>');
   if (choque) av.push(`<div class="aviso"><span>El texto y la acción quedan del mismo lado. ChatGPT los va a montar uno encima del otro.</span><button data-fix="lado">Mover la acción</button></div>`);
   if (!S.pz.p && !S.pz.v && S.fam !== 'spot' && !F.recurso) av.push(`<div class="aviso"><span>La escena no tiene personas ni vehículo: saldrá solo el lugar.</span><button data-fix="persona">Agregar una persona</button></div>`);
   $('#avisos').innerHTML = av.join('');
+  const fa = $('#fraseAviso');
+  if (fa) {
+    const kFa = F.ref && F.ref.usar ? F.ref.toma || 'todo' : '';
+    const verFa = kFa === 'todo' || kFa === 'personaje';
+    fa.hidden = !verFa;
+    if (verFa) fa.innerHTML = `${ph('info')}<span>${kFa === 'todo' ? 'Con tu imagen como guía, ChatGPT tomará las personas, cómo se ven y el lugar de la referencia.' : 'La persona 1 se verá como la de tu imagen: cabello, barba, piel, ropa y accesorios.'}</span>`;
+  }
   document.querySelectorAll('#prods button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === S.prod));
 }
 
@@ -162,9 +305,9 @@ const glifoV = c => /moto/.test(F.vtipo)
   ? `<svg viewBox="0 0 60 36"><circle cx="12" cy="26" r="8" fill="none" stroke="#031163" stroke-width="3"/><circle cx="48" cy="26" r="8" fill="none" stroke="#031163" stroke-width="3"/><path d="M12 26 24 14h14l10 12M30 14l-4-6h8" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   : `<svg viewBox="0 0 80 36"><path d="M4 26v-8l10-3 10-9h28l12 9 12 3v8z" fill="${c}" stroke="#031163" stroke-width="2" stroke-linejoin="round"/><path d="M27 9h22l8 7H21z" fill="#80ACFF"/><circle cx="20" cy="27" r="6.5" fill="#031163"/><circle cx="62" cy="27" r="6.5" fill="#031163"/><circle cx="20" cy="27" r="2.5" fill="#fff"/><circle cx="62" cy="27" r="2.5" fill="#fff"/></svg>`;
 const FAMSVG = {
-  spot:'<svg viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="#fff" stroke="#AEB5DD"/><circle cx="22" cy="10" r="4" fill="#0332C6"/><path d="M17 24v-6c0-3 2-4 5-4s5 1 5 4v6" fill="#28318C"/><ellipse cx="22" cy="25" rx="8" ry="1.6" fill="#80ACFF"/></svg>',
-  vineta:'<svg viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="#fff" stroke="#AEB5DD"/><path d="M9 12c-1-5 5-8 10-6 4-3 11-2 13 2 5 1 6 7 4 10 1 5-4 8-9 7-4 3-11 2-13-1-5 0-8-5-5-12z" fill="#80ACFF"/><path d="M8 20q14-6 28 0" fill="none" stroke="#28318C" stroke-width="2"/></svg>',
-  banner:'<svg viewBox="0 0 44 30"><rect x="1" y="1" width="42" height="28" rx="4" fill="#80ACFF"/><path d="M1 20h42v5a4 4 0 0 1-4 4H5a4 4 0 0 1-4-4z" fill="#28318C"/><rect x="28" y="9" width="8" height="11" fill="#F5F6DD"/><path d="m27 9 5-4 5 4" fill="#FF7768"/></svg>'
+  spot: opIco('user-focus'),
+  vineta: opIco('selection-background'),
+  banner: opIco('panorama')
 };
 const pielHex = n => (M.PIEL.find(x => x[0] === n) || M.PIEL[1])[1];
 const pasajeros = () => S.pz.p ? S.people.filter(p => p.en === 'v').map(p => ({p, piel: pielHex(p.piel)})) : [];
@@ -219,61 +362,462 @@ function efectoToma(k, x) {
     default: return {};
   }
 }
+const esClaro = hx => {
+  const m = String(hx || '').match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  return (.299 * ((n >> 16) & 255) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) > 178;
+};
+const sinMov = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FASE_SUJ = new Map();
+const faseDe = k => {
+  if (!FASE_SUJ.has(k)) FASE_SUJ.set(k, {idle: (-Math.random() * 3.6).toFixed(2) + 's', ojo: (-Math.random() * 5.4).toFixed(2) + 's'});
+  return FASE_SUJ.get(k);
+};
+
+// Escenarios vectoriales arquitectónicos limpios (astros persistentes para transición suave entre cielos)
+function escenarioSvg(id) {
+  const astros = `<g class="st-astros">
+    <g class="st-astro-dia"><rect x="38" y="24" width="44" height="10" rx="5" fill="#fff" opacity=".82"/><rect x="52" y="18" width="26" height="10" rx="5" fill="#fff" opacity=".82"/><rect x="184" y="34" width="38" height="8" rx="4" fill="#fff" opacity=".78"/></g>
+    <g class="st-astro-atardecer"><circle cx="160" cy="84" r="28" fill="var(--st-sun)" opacity=".65"/></g>
+    <g class="st-astro-noche"><circle cx="52" cy="24" r="1.4" fill="#fff" opacity=".7"/><circle cx="118" cy="18" r="1.1" fill="#fff" opacity=".6"/><circle cx="196" cy="26" r="1.3" fill="#fff" opacity=".65"/><circle cx="232" cy="16" r="1" fill="#fff" opacity=".5"/><circle cx="274" cy="30" r="1.2" fill="#fff" opacity=".6"/></g>
+  </g>`;
+  let d = '';
+  switch (id) {
+    case 'calle':
+      d = `${astros}
+        <path d="M0 94 Q60 80 120 90 T240 86 T320 92 V160 H0 Z" fill="var(--st-far)"/>
+        <g fill="var(--st-mid)">
+          <path d="M0 102 V50 L24 38 L48 50 V102 Z"/><path d="M48 100 V62 L68 54 L88 62 V100 Z"/><path d="M88 96 V72 H116 V96 Z"/>
+          <path d="M320 102 V46 L292 34 L264 46 V102 Z"/><path d="M264 100 V60 L244 52 L224 60 V100 Z"/><path d="M224 96 V74 H198 V96 Z"/>
+        </g>
+        <g fill="var(--st-win)">
+          <rect x="12" y="58" width="10" height="12" rx="1.5"/><rect x="28" y="58" width="10" height="12" rx="1.5"/>
+          <rect x="60" y="68" width="8" height="10" rx="1.5"/><rect x="280" y="54" width="10" height="12" rx="1.5"/>
+          <rect x="296" y="54" width="10" height="12" rx="1.5"/><rect x="238" y="66" width="8" height="10" rx="1.5"/>
+        </g>
+        <circle cx="128" cy="86" r="11" fill="var(--st-near)" opacity=".55"/><circle cx="192" cy="86" r="10" fill="var(--st-near)" opacity=".55"/>
+        <rect x="0" y="94" width="320" height="66" fill="var(--st-ground)"/>
+        <polygon points="140,94 180,94 268,160 52,160" fill="var(--st-road)"/>
+        <line x1="160" y1="96" x2="160" y2="158" stroke="var(--st-line)" stroke-width="2" stroke-dasharray="6 7" stroke-linecap="round"/>`;
+      break;
+    case 'avenida':
+      d = `${astros}
+        <g fill="var(--st-far)">
+          <rect x="116" y="34" width="22" height="62" rx="2"/><rect x="144" y="24" width="28" height="72" rx="2"/><rect x="178" y="40" width="24" height="56" rx="2"/>
+        </g>
+        <g fill="var(--st-mid)">
+          <rect x="0" y="26" width="44" height="76" rx="2"/><rect x="48" y="42" width="36" height="58" rx="2"/><rect x="88" y="58" width="26" height="40" rx="2"/>
+          <rect x="276" y="22" width="44" height="80" rx="2"/><rect x="236" y="38" width="36" height="62" rx="2"/><rect x="206" y="56" width="26" height="42" rx="2"/>
+        </g>
+        <g fill="var(--st-win)">
+          <rect x="10" y="36" width="24" height="4" rx="1"/><rect x="10" y="46" width="24" height="4" rx="1"/><rect x="10" y="56" width="24" height="4" rx="1"/>
+          <rect x="56" y="52" width="20" height="4" rx="1"/><rect x="56" y="62" width="20" height="4" rx="1"/>
+          <rect x="286" y="32" width="24" height="4" rx="1"/><rect x="286" y="42" width="24" height="4" rx="1"/><rect x="286" y="52" width="24" height="4" rx="1"/>
+          <rect x="244" y="48" width="20" height="4" rx="1"/><rect x="244" y="58" width="20" height="4" rx="1"/>
+        </g>
+        <rect x="0" y="92" width="320" height="68" fill="var(--st-ground)"/>
+        <polygon points="126,92 194,92 308,160 12,160" fill="var(--st-road)"/>
+        <line x1="148" y1="94" x2="112" y2="158" stroke="var(--st-line)" stroke-width="1.6" stroke-dasharray="6 6"/>
+        <line x1="172" y1="94" x2="208" y2="158" stroke="var(--st-line)" stroke-width="1.6" stroke-dasharray="6 6"/>`;
+      break;
+    case 'aerea':
+      d = `${astros}
+        <rect x="0" y="34" width="320" height="126" fill="var(--st-ground)"/>
+        <path d="M0 36 Q80 24 160 34 T320 30 V42 H0 Z" fill="var(--st-far)"/>
+        <g fill="var(--st-mid)" opacity=".75">
+          <rect x="14" y="50" width="76" height="42" rx="6"/><rect x="106" y="50" width="108" height="36" rx="6"/><rect x="230" y="50" width="76" height="42" rx="6"/>
+          <rect x="14" y="106" width="66" height="44" rx="6"/><rect x="240" y="106" width="66" height="44" rx="6"/>
+        </g>
+        <path d="M0 98 H320 M98 40 V160 M222 40 V160" stroke="var(--st-road)" stroke-width="12"/>
+        <path d="M0 98 H320 M98 40 V160 M222 40 V160" stroke="var(--st-line)" stroke-width="1.4" stroke-dasharray="5 6"/>
+        <circle cx="160" cy="126" r="20" fill="var(--st-near)" opacity=".32"/>`;
+      break;
+    case 'rural':
+      d = `${astros}
+        <path d="M0 92 L58 54 L122 82 L194 46 L266 78 L320 58 V160 H0 Z" fill="var(--st-far)"/>
+        <path d="M0 100 Q90 74 176 94 T320 88 V160 H0 Z" fill="var(--st-mid)"/>
+        <path d="M0 106 Q110 92 210 104 T320 98 V160 H0 Z" fill="var(--st-ground)"/>
+        <path d="M150 94 C166 106 112 122 104 160 L214 160 C196 124 172 108 164 94 Z" fill="var(--st-road)"/>
+        <path d="M157 96 C168 108 152 126 158 158" fill="none" stroke="var(--st-line)" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round"/>`;
+      break;
+    case 'playa':
+      d = `${astros}
+        <rect x="0" y="76" width="320" height="36" fill="var(--st-mid)"/>
+        <path d="M0 106 Q80 98 160 108 T320 104 V160 H0 Z" fill="var(--st-ground)"/>
+        <path d="M0 107 Q80 99 160 109 T320 105" fill="none" stroke="var(--st-line)" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="0" y="132" width="320" height="28" fill="var(--st-road)"/>
+        <line x1="0" y1="146" x2="320" y2="146" stroke="var(--st-line)" stroke-width="1.6" stroke-dasharray="8 8"/>
+        <g fill="var(--st-near)" opacity=".6">
+          <path d="M22 130 Q26 94 34 68" stroke="var(--st-near)" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M34 68 Q12 62 4 76 Q18 74 34 68 M34 68 Q54 60 64 74 Q48 72 34 68 M34 68 Q22 50 10 54 Q24 58 34 68"/>
+          <path d="M298 130 Q294 96 286 72" stroke="var(--st-near)" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M286 72 Q308 66 316 80 Q302 78 286 72 M286 72 Q266 64 256 78 Q272 76 286 72"/>
+        </g>`;
+      break;
+    case 'atardecer':
+      d = `${astros}<circle cx="160" cy="84" r="30" fill="var(--st-sun)" opacity=".88"/>
+        <path d="M0 98 Q64 72 126 88 T244 80 T320 94 V160 H0 Z" fill="var(--st-far)"/>
+        <path d="M0 108 Q96 88 186 104 T320 98 V160 H0 Z" fill="var(--st-mid)"/>
+        <path d="M0 116 Q130 108 320 118 V160 H0 Z" fill="var(--st-ground)"/>`;
+      break;
+    case 'contrapicado':
+      d = `${astros}
+        <polygon points="0,0 74,0 104,132 0,148" fill="var(--st-mid)"/>
+        <polygon points="320,0 246,0 216,132 320,148" fill="var(--st-mid)"/>
+        <polygon points="0,42 46,24 66,136 0,152" fill="var(--st-near)" opacity=".65"/>
+        <polygon points="320,38 274,22 254,136 320,152" fill="var(--st-near)" opacity=".65"/>
+        <rect x="0" y="128" width="320" height="32" fill="var(--st-ground)"/>`;
+      break;
+    case 'marco':
+      d = `${astros}
+        <path d="M24 98 Q100 78 180 94 T296 86 V140 H24 Z" fill="var(--st-far)"/>
+        <rect x="24" y="102" width="272" height="44" fill="var(--st-ground)"/>
+        <path d="M0 0 H320 V160 H0 Z M26 16 V136 H294 V16 Z" fill="var(--st-near)" fill-rule="evenodd" opacity=".88"/>
+        <line x1="26" y1="118" x2="294" y2="118" stroke="var(--st-near)" stroke-width="3" opacity=".7"/>`;
+      break;
+    case 'interior':
+      d = `<rect x="0" y="0" width="320" height="106" fill="var(--st-ground)" opacity=".75"/>
+        <rect x="206" y="20" width="76" height="58" rx="4" fill="var(--st-win)" stroke="var(--st-mid)" stroke-width="2"/>
+        <line x1="244" y1="20" x2="244" y2="78" stroke="var(--st-mid)" stroke-width="1.5"/>
+        <line x1="206" y1="49" x2="282" y2="49" stroke="var(--st-mid)" stroke-width="1.5"/>
+        <polygon points="206,78 282,78 228,160 124,160" fill="var(--st-win)" opacity=".45"/>
+        <rect x="0" y="106" width="320" height="54" fill="var(--st-road)"/>
+        <line x1="0" y1="106" x2="320" y2="106" stroke="var(--st-mid)" stroke-width="2"/>`;
+      break;
+    case 'cabina':
+      d = `${astros}
+        <path d="M16 90 Q100 72 190 86 T304 82 V118 H16 Z" fill="var(--st-far)"/>
+        <polygon points="136,88 184,88 224,126 96,126" fill="var(--st-road)"/>
+        <path d="M0 0 H320 V160 H0 Z M30 20 Q160 10 290 20 L306 112 Q160 100 14 112 Z" fill="var(--st-near)" fill-rule="evenodd"/>
+        <rect x="132" y="22" width="56" height="12" rx="6" fill="var(--st-near)"/>
+        <path d="M0 112 Q160 98 320 112 V160 H0 Z" fill="var(--st-near)"/>`;
+      break;
+    case 'frente':
+      d = `${astros}
+        <path d="M0 90 Q80 74 160 88 T320 82 V160 H0 Z" fill="var(--st-far)"/>
+        <rect x="0" y="88" width="320" height="72" fill="var(--st-ground)"/>
+        <polygon points="134,88 186,88 290,160 30,160" fill="var(--st-road)"/>
+        <line x1="160" y1="90" x2="160" y2="158" stroke="var(--st-line)" stroke-width="2" stroke-dasharray="6 7"/>`;
+      break;
+    case 'parabrisas':
+      d = `${astros}
+        <rect x="0" y="82" width="320" height="78" fill="var(--st-ground)"/>
+        <path d="M58 148 L78 52 Q160 38 242 52 L262 148 Z" fill="var(--st-near)" opacity=".28"/>
+        <path d="M84 62 Q160 50 236 62 L248 118 Q160 112 72 118 Z" fill="var(--st-win)" stroke="var(--st-near)" stroke-width="3"/>`;
+      break;
+    default:
+      d = `${astros}<rect x="0" y="96" width="320" height="64" fill="var(--st-ground)"/>`;
+  }
+  return `<svg class="st-svg" viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${d}</svg>`;
+}
+
+/* Esqueleto persistente del tablero jugable: cielo tocable, sol arrastrable, 6 casillas y fichas Phosphor */
+let solXPct = 76;
+const CIELOS_CICLO = ['dia', 'atardecer', 'noche'];
+const SLOTS_TAB = [
+  {id: 'bg-izq', row: 0, col: 0, x: 22, y: 66, libre: 'en la mitad izquierda', toma: 'gpg', txt: 'Fondo · Izq'},
+  {id: 'bg-cen', row: 0, col: 1, x: 50, y: 66, libre: 'en el centro',          toma: 'gpg', txt: 'Fondo · Centro'},
+  {id: 'bg-der', row: 0, col: 2, x: 78, y: 66, libre: 'en la mitad derecha',   toma: 'gpg', txt: 'Fondo · Der'},
+  {id: 'fg-izq', row: 1, col: 0, x: 22, y: 88, libre: 'en la mitad izquierda', toma: '',    txt: 'Frente · Izq'},
+  {id: 'fg-cen', row: 1, col: 1, x: 50, y: 88, libre: 'en el centro',          toma: '',    txt: 'Frente · Centro'},
+  {id: 'fg-der', row: 1, col: 2, x: 78, y: 88, libre: 'en la mitad derecha',   toma: '',    txt: 'Frente · Der'}
+];
+
+function aplicarSolTablero(L, xPct) {
+  solXPct = Math.max(12, Math.min(88, xPct));
+  const norm = (solXPct - 50) / 38;
+  const yPct = 20 + norm * norm * 14;
+  L.style.setProperty('--sol-x', solXPct.toFixed(1) + '%');
+  L.style.setProperty('--sol-y', yPct.toFixed(1) + '%');
+  L.style.setProperty('--sh-dx', (-norm * 22).toFixed(1) + 'px');
+  L.style.setProperty('--sh-skew', (norm * 32).toFixed(1) + 'deg');
+  L.style.setProperty('--sh-sx', (1 + Math.abs(norm) * .35).toFixed(2));
+}
+
+function asegurarLienzo(L) {
+  if (L._dom) return L._dom;
+  L.innerHTML = `<div class="escena t-normal">
+      <div class="lienzo-cielo" aria-hidden="true"><i class="c-dia"></i><i class="c-atardecer"></i><i class="c-noche"></i><i class="c-blanco"></i></div>
+      <div class="lienzo-stage"></div>
+      <button type="button" class="cielo-tap" data-sky-tap aria-label="Toca el cielo para cambiar entre día, atardecer y noche" title="Toca para cambiar el cielo"></button>
+      <div class="spot-piso" aria-hidden="true"></div>
+      <div class="regla-tercios" aria-hidden="true"></div>
+      <button type="button" class="luz-foco" data-sol-drag aria-label="Arrastra el sol o la luna para mover la luz y las sombras" title="Arrastra para girar las sombras"></button>
+      <div class="slots-capa" aria-hidden="true">${SLOTS_TAB.map(s => `<div class="slot-tab${s.row === 0 ? ' is-back' : ''}" data-slot="${s.id}"><span>${s.txt}</span></div>`).join('')}</div>
+      <div class="ef-atras" aria-hidden="true"></div>
+      <div class="accion"><div class="suj-fila"></div><span class="suj-sombra" aria-hidden="true"></span></div>
+      <div class="ef-frente" aria-hidden="true"></div>
+      <div class="fx-puf" aria-hidden="true"></div>
+    </div>
+    <img class="ref-calco" alt="" aria-hidden="true" hidden>
+    <div class="zona-txt" hidden></div>
+    <div class="lienzo-hud"><div class="hud-izq"></div><div class="hud-der"></div></div>`;
+  L._dom = {
+    escena: L.querySelector('.escena'),
+    stage: L.querySelector('.lienzo-stage'),
+    luz: L.querySelector('.luz-foco'),
+    efAtras: L.querySelector('.ef-atras'),
+    efFrente: L.querySelector('.ef-frente'),
+    accion: L.querySelector('.accion'),
+    fila: L.querySelector('.suj-fila'),
+    fx: L.querySelector('.fx-puf'),
+    calco: L.querySelector('.ref-calco'),
+    zt: L.querySelector('.zona-txt'),
+    hudIzq: L.querySelector('.hud-izq'),
+    hudDer: L.querySelector('.hud-der'),
+    fondoSig: '', efSig: '', hudSig: '', luzIco: '', listo: false
+  };
+  aplicarSolTablero(L, solXPct);
+  return L._dom;
+}
+
+function pufEnTablero(L, xPct, yPct) {
+  if (sinMov() || !L._dom) return;
+  const d = document.createElement('div');
+  d.className = 'puf-burst';
+  d.style.left = xPct + '%';
+  d.style.top = yPct + '%';
+  d.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+  L._dom.fx.appendChild(d);
+  setTimeout(() => d.remove(), 300);
+}
+
+function reconciliarSujetos(fila, items, x, animado) {
+  const quieto = !animado || sinMov();
+  const activos = new Map();
+  const prevLeft = new Map();
+  fila.querySelectorAll(':scope > .sujeto[data-ir]').forEach(el => {
+    if (el.dataset.exiting === '1') return;
+    activos.set(el.dataset.ir, el);
+    if (!quieto) prevLeft.set(el.dataset.ir, el.getBoundingClientRect().left);
+  });
+
+  const deseados = new Set(items.map(it => it.ir));
+  activos.forEach((el, ir) => {
+    if (deseados.has(ir)) return;
+    activos.delete(ir);
+    clearTimeout(el._tEnt);
+    if (quieto) { el.remove(); return; }
+    const ox = el.offsetLeft;
+    el.dataset.exiting = '1';
+    el.tabIndex = -1;
+    el.setAttribute('aria-hidden', 'true');
+    el.style.left = ox + 'px';
+    el.classList.remove('entrando', 'ent-der', 'selPz', 'anim-drop');
+    el.classList.add('saliendo');
+    el._tSal = setTimeout(() => { el.remove(); }, 210);
+  });
+
+  const orden = [];
+  items.forEach(it => {
+    let el = activos.get(it.ir);
+    const esNuevo = !el;
+    if (esNuevo) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.dataset.ir = it.ir;
+      const f = faseDe(it.ir);
+      el.style.setProperty('--fase', f.idle);
+    }
+    const mantener = ['selPz', 'entrando', 'ent-der', 'salta', 'anim-drop', 'anim-celebrate', 'is-dragging'].filter(c => el.classList.contains(c));
+    el.className = it.cls + (mantener.length ? ' ' + mantener.join(' ') : '');
+    el.setAttribute('aria-label', it.label);
+    if (it.title) el.title = it.title; else el.removeAttribute('title');
+    if (el.dataset.sig !== it.sig) {
+      el.innerHTML = it.html;
+      el.dataset.sig = it.sig;
+    }
+    if (esNuevo && !quieto) {
+      el.classList.add('anim-drop');
+      clearTimeout(el._tEnt);
+      el._tEnt = setTimeout(() => { el.classList.remove('anim-drop'); }, 460);
+    }
+    orden.push(el);
+  });
+
+  orden.forEach((el, idx) => {
+    const ref = [...fila.children].filter(n => n.dataset.exiting !== '1')[idx] || null;
+    if (el !== ref) fila.insertBefore(el, ref);
+  });
+
+  if (!quieto) {
+    orden.forEach(el => {
+      const antes = prevLeft.get(el.dataset.ir);
+      if (antes == null) return;
+      const dx = antes - el.getBoundingClientRect().left;
+      if (Math.abs(dx) < 2) return;
+      if (el._flipAnim) el._flipAnim.cancel();
+      if (typeof el.animate === 'function') {
+        el._flipAnim = el.animate(
+          [{transform: `translateX(${dx.toFixed(1)}px)`}, {transform: 'translateX(0)'}],
+          {duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)'}
+        );
+      }
+    });
+  }
+}
+
+const PLUMBOB_SVG = '<svg class="suj-plumbob" viewBox="0 0 18 26" aria-hidden="true"><polygon points="9,1 17,13 9,25 1,13" fill="#E2E92D" stroke="#031163" stroke-width="2"/></svg>';
+
 function pintarLienzo() {
   const [w, h] = AR[F.fmt];
   const L = $('#lienzo');
+  const D = asegurarLienzo(L);
+  const fo = M.FONDOS[S.fondo];
+  const cielo = S.cielo || 'dia';
+  const famCls = S.fam === 'spot' ? 'es-spot' : (S.fam === 'vineta' ? 'es-vineta ' : '') + 'cielo-' + cielo;
+  const keepShow = L.classList.contains('show-slots') ? ' show-slots' : '';
+  L.className = 'lienzo ' + famCls + keepShow;
   L.style.aspectRatio = `${w}/${h}`;
-  L.style.maxWidth = h > w ? `calc(52vh * ${w / h})` : '';
-  let fondo = '';
-  const opBoceto = {n: (S.pz.p ? S.n : 0) + S.pets.length, ar: w / h, maletas: /maletas/.test(F.vestado || '')};
-  if (S.fam === 'banner') fondo = `<div class="boceto-c">${FondosWire.svg(S.fondo, opBoceto)}</div>`;
-  if (S.fam === 'vineta') fondo = `<div class="mancha">${FondosWire.svg(S.fondo, opBoceto)}</div>`;
-  if (S.fam === 'spot') fondo = '<div class="piso-spot"></div>';
-  fondo = '<div class="reticula-bp"></div>' + fondo;
-  const zt = F.texto ? `<div class="zona-txt" style="${ZONA[F.texto]}"><b>Texto aquí</b><i></i><i></i><i></i></div>` : '';
-  const lista = [];
-  const cab = /^(cabina|frente|parabrisas)$/.test(S.fondo) && S.fam !== 'spot';  // dentro del carro: las personas ya van en el boceto
-  if (S.pz.v && !cab) lista.push({...figVeh(), ir: 'veh', nom: F.vtipo});
-  if (S.pz.p && !cab) {
-    S.people.forEach((p, i) => { if (p.en !== 'v') lista.push({...Fig.persona(p, '', pielHex(p.piel)), ir: 'p' + i, nom: 'persona ' + (i + 1)}); });
-    S.pets.forEach((m, i) => lista.push({...Fig.mascota(m), ir: 'm' + i, nom: m.tipo}));
-  }
-  const g = grupo(lista);
-  // alto del grupo en % del lienzo, limitado para que quepa a lo ancho (máx. 86 %)
+  L.style.maxWidth = h > w ? `calc(46vh * ${w / h})` : '';
+
   const tm = distTm(), cr = creaTm();
-  const TAM = {c_planeta: [26, 0], c_isometrica: [26, 0], c_angular: [70, .1], c_aire: [14, 0], c_contra: [62, 0], c_ras: [34, 0], c_hombro: [80, .2], c_mascota: [60, 0], gpg: [20, 0], pa: [72, .26], pm: [92, .48], pp: [210, .8], pd: [260, .72]};
-  const tz = TAM[tm] ? tm : TAM[cr] ? cr : '', corta = CORTA.test(tm) || CORTA.test(cr);
-  let alto = tz ? TAM[tz][0] : (S.fam === 'spot' ? 52 : 44);
-  const anchoPct = a => g.ancho * a * h / w;
-  if (!corta && anchoPct(alto) > 86) alto = 86 * w / (g.ancho * h);
-  const medio = anchoPct(alto) / 2;
-  const x = corta ? POS[F.libre] : Math.min(100 - medio - 4, Math.max(medio + 4, POS[F.libre]));
-  const abajo = tz && TAM[tz][1] ? `bottom:${-(alto * TAM[tz][1]).toFixed(1)}%;` : '';
-  const acc = g.html ? `<div class="accion" style="left:${x}%;height:${alto}%;${abajo}">${g.html}</div>` : '';
-  // la toma creativa y la luz también se ven en el tablero
-  const lz = S.fam === 'spot' ? '' : (F.luz || '');
-  const izqLuz = /izquierda/.test(F.libre || '');
-  const sombra = (F.luz || '') && g.html ? `<div class="accion sombra-luz ${izqLuz ? 'a-izq' : 'a-der'}${F.luz === 'marcada' ? ' fuerte' : ''}${S.cielo === 'atardecer' || cr === 'c_contraluz' ? ' larga' : ''}" aria-hidden="true" style="left:${x}%;height:${alto}%;${abajo}">${g.html.replace(/ data-ir="[^"]*"/g, '').replace(/ (role|tabindex|aria-label)="[^"]*"/g, '').replace(/class="fg/g, 'class="fg-sombra')}</div>` : '';
-  const sol = lz ? `<span class="sol-bp ${cr === 'c_contraluz' ? 'detras' : izqLuz ? 'der' : 'izq'}${S.cielo === 'noche' ? ' luna' : ''}" aria-hidden="true"></span>` : '';
-  const ef = cr ? efectoToma(cr, x) : '';
-  L.innerHTML = `<div class="escena t-${cr || 'normal'}">${fondo}${ef.atras || ''}${sol}${sombra}${acc}${ef.frente || ''}</div>` + zt + `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`;
-  L.setAttribute('aria-label', `Vista previa: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
-  // en las vistas del carro las personas son parte del boceto: cada cabeza se puede tocar
-  if (cab) {
-    const np = S.pz.p ? S.n : 0;
-    L.querySelectorAll('.boceto .cabeza').forEach(g => {
-      const i = +g.dataset.i, ir = i < np ? 'p' + i : (i - np < S.pets.length ? 'm' + (i - np) : '');
-      if (!ir) return g.remove();
-      g.classList.add('fg'); g.dataset.ir = ir;
-      g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0');
-      g.setAttribute('aria-label', ir[0] === 'p' ? 'Persona ' + (i + 1) + ': tocar para editar o quitar' : S.pets[i - np].tipo + ': tocar para editar o quitar');
+  const choque = M.choqueTexto();
+
+  if (D.fondoSig !== S.fondo) {
+    D.stage.innerHTML = escenarioSvg(S.fondo);
+    D.fondoSig = S.fondo;
+  }
+
+  const escTomaCls = 'escena t-' + (cr || 'normal');
+  if (D.escena.className !== escTomaCls) D.escena.className = escTomaCls;
+
+  const verCalco = !!(F.ref && F.ref.usar && F.ref.calco && refUrl);
+  if (D.calco) {
+    D.calco.hidden = !verCalco;
+    if (verCalco && D.calco.getAttribute('src') !== refUrl) D.calco.src = refUrl;
+    else if (!verCalco && D.calco.hasAttribute('src')) D.calco.removeAttribute('src');
+  }
+
+  if (F.texto) {
+    D.zt.hidden = false;
+    D.zt.className = 'zona-txt' + (choque ? ' alerta' : '');
+    D.zt.style.cssText = ZONA[F.texto];
+    const ztHtml = `<b>${choque ? ph('warning') : ''}Texto aquí</b><i></i><i></i><i></i>`;
+    if (D.zt.innerHTML !== ztHtml) D.zt.innerHTML = ztHtml;
+  } else {
+    D.zt.hidden = true;
+  }
+
+  const palRopa = (S.pal || []).filter(c => !/^#(FFFFFF|F[0-9A-F]{5})$/i.test(c));
+  const colPersona = i => palRopa[i % palRopa.length] || ['#0332C6', '#00AEB8', '#FF7768', '#031163'][i % 4];
+
+  // Fichas modernas minimalistas con íconos Phosphor Duotone y colores reales (sin muñecos SVG)
+  const items = [];
+  const totalSuj = (S.pz.v ? 1 : 0) + (S.pz.p ? S.n + S.pets.length : 0);
+  if (S.pz.v) {
+    const colorV = hexDe(F.vcolor);
+    const claroV = esClaro(colorV);
+    const nomV = cap(F.vtipo);
+    const subV = sinHex(F.vcolor);
+    items.push({
+      ir: 'veh',
+      esVeh: true,
+      cls: `sujeto suj-veh${claroV ? ' es-claro' : ''} fg`,
+      label: `${nomV} ${subV} (${LIB_T[F.libre] || 'al centro'}) — arrastra para mover o toca para editar`,
+      title: `${nomV} ${subV}`,
+      sig: `v|${F.vtipo}|${colorV}|${totalSuj >= 4 ? 1 : 0}`,
+      html: `${PLUMBOB_SVG}<span class="chip-card chip-veh" style="background:${colorV}"><span class="chip-ico">${ph(VEH_ICO[F.vtipo] || 'car-profile')}</span><span class="chip-txt"><b>${esc(nomV)}</b><small>${esc(subV)}</small></span></span>`
     });
   }
+  if (S.pz.p) {
+    S.people.forEach((p, i) => {
+      const ropa = colPersona(i);
+      const piel = pielHex(p.piel);
+      const pIco = p.incl === 'silla de ruedas' ? 'wheelchair' : p.edad === 'bebé' ? 'baby' : p.en === 'v' ? 'steering-wheel' : 'user';
+      const nom = totalSuj >= 4 ? `P${i + 1}` : `Persona ${i + 1}`;
+      const sub = p.en === 'v' ? 'En carro' : (p.emo && p.emo !== 'según la escena' ? cap(p.emo) : (p.gen !== 'no especificado' ? cap(p.gen) : cap(p.edad)));
+      items.push({
+        ir: 'p' + i,
+        cls: `sujeto suj-per${esClaro(ropa) ? ' ropa-clara' : ''} fg`,
+        label: `Persona ${i + 1} (${sub}, ${LIB_T[F.libre] || 'al centro'}) — arrastra para mover o toca para editar`,
+        title: `Persona ${i + 1} · ${sub} · piel ${p.piel}`,
+        sig: `p|${pIco}|${piel}|${ropa}|${nom}|${sub}`,
+        html: `${PLUMBOB_SVG}<span class="chip-card chip-per"><span class="chip-ava" style="background:${ropa}">${ph(pIco)}<i class="chip-piel" style="background:${piel}"></i></span><span class="chip-txt"><b>${esc(nom)}</b><small>${esc(sub)}</small></span></span>`
+      });
+    });
+    S.pets.forEach((m, i) => {
+      const colM = Fig.PCOL[m.col] || '#D9935A';
+      const claroM = esClaro(colM);
+      items.push({
+        ir: 'm' + i,
+        cls: `sujeto suj-pet${claroM ? ' es-claro' : ''} fg`,
+        label: `${cap(m.tipo)} (${m.tam}, ${LIB_T[F.libre] || 'al centro'}) — arrastra para mover o toca para editar`,
+        title: `${cap(m.tipo)} · ${m.tam} · ${m.col}`,
+        sig: `m|${m.tipo}|${colM}|${m.tam}`,
+        html: `${PLUMBOB_SVG}<span class="chip-card chip-pet"><span class="chip-ava" style="background:${colM}">${ph(PET_ICO[m.tipo] || 'paw-print')}</span><span class="chip-txt"><b>${esc(cap(m.tipo))}</b><small>${esc(cap(m.tam))}</small></span></span>`
+      });
+    });
+  }
+
+  // Posición horizontal y escala automática para que 1..6 fichas quepan en escritorio (1440) y móvil (375)
+  const baseX = POS[F.libre] || 50;
+  const esLado = baseX !== 50;
+  const boardW = L.clientWidth || (innerWidth <= 640 ? 330 : 490);
+  const maxRowW = (esLado ? .50 : .88) * boardW;
+  const estW = (S.pz.v ? 110 : 0) + (S.pz.p ? S.n * (totalSuj >= 4 ? 74 : 92) + S.pets.length * 82 : 0) + Math.max(0, totalSuj - 1) * 7;
+  let fit = Math.max(.46, Math.min(1, maxRowW / Math.max(1, estW)));
+  if (F.fmt === '9:16' && totalSuj >= 2) fit = Math.min(fit, .72);
+  const lim = esLado ? Math.max(24, Math.min(30, Math.round((estW * fit / 2 / boardW) * 100) + 5)) : 22;
+  const x = baseX === 50 ? 50 : Math.min(100 - lim, Math.max(lim, baseX));
+
+  const escCls = /^(gpg|c_planeta|c_isometrica|c_aire)$/.test(tm || cr) ? ' esc-lejos'
+    : /^(pp|pd)$/.test(tm) ? ' esc-muy-cerca'
+    : /^(pa|pm|c_hombro|c_angular)$/.test(tm || cr) ? ' esc-cerca' : '';
+  const luzCls = F.luz ? ` con-luz${F.luz === 'marcada' ? ' luz-fuerte' : ''}` : '';
+
+  D.accion.hidden = !items.length;
+  D.accion.className = `accion${escCls}${luzCls}`;
+  D.accion.style.left = x + '%';
+  D.accion.style.setProperty('--fit-s', fit.toFixed(3));
+  reconciliarSujetos(D.fila, items, x, D.listo);
+
+  // Sol / Luna arrastrable: siempre disponible en escenas con cielo
+  const verSol = S.fam !== 'spot';
+  D.luz.className = `luz-foco${verSol ? ' ver' : ''}${F.luz ? ' activa' : ''}${F.luz === 'marcada' ? ' fuerte' : ''}`;
+  const icoLuz = cielo === 'noche' ? 'moon' : 'sun';
+  if (D.luzIco !== icoLuz) { D.luz.innerHTML = ph(icoLuz); D.luzIco = icoLuz; }
+
+  const efSig = cr ? `${cr}|${x}` : '';
+  if (D.efSig !== efSig) {
+    const ef = cr ? efectoToma(cr, x) : {};
+    D.efAtras.innerHTML = ef.atras || '';
+    D.efFrente.innerHTML = ef.frente || '';
+    D.efSig = efSig;
+  }
+
+  // HUD interactivo superior (Lugar · Cielo · Luz + Cámara rápida · Formato)
+  const luzCorta = F.luz === 'integrada' ? 'Luz integrada' : F.luz === 'marcada' ? 'Luz marcada' : '';
+  const camNom = cr === 'c_contra' ? 'Abajo' : cr === 'c_picado' ? 'Arriba' : tm === 'pm' ? 'Cerca' : tm === 'gpg' ? 'Lejos' : (tm || cr) ? cap(tomaTxt()).slice(0, 12) : 'Cámara';
+  const hudSig = [S.fam, S.fondo, cielo, tm, cr, luzCorta, F.fmt].join('|');
+  if (D.hudSig !== hudSig) {
+    D.hudIzq.innerHTML = [
+      `<button type="button" class="hud-chip" data-hud="${S.fam === 'spot' ? 'fam' : 'fondo'}">${ph(S.fam === 'spot' ? 'selection-background' : (FONDO_ICO[S.fondo] || 'map-pin'))}<span>${esc(S.fam === 'spot' ? 'Fondo blanco' : fo.n)}</span></button>`,
+      S.fam !== 'spot' ? `<button type="button" class="hud-chip" data-hud="cielo">${ICO_CIELO[cielo]}<span>${esc(cap(CIELO_T[cielo]))}</span></button>` : '',
+      luzCorta ? `<button type="button" class="hud-chip" data-hud="luz">${ph('sun-dim')}<span>${esc(luzCorta)}</span></button>` : ''
+    ].filter(Boolean).join('');
+    D.hudDer.innerHTML = [
+      S.fam !== 'spot' ? `<button type="button" class="hud-chip hud-cam" data-cam-ciclo title="Toca para alternar ángulo de cámara">${ph('camera')}<span>${esc(camNom)}</span></button>` : '',
+      `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`
+    ].filter(Boolean).join('');
+    D.hudSig = hudSig;
+  }
+
+  D.listo = true;
+  L.setAttribute('aria-label', `Tablero interactivo: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
   if (typeof marcarSel === 'function' && selPz) requestAnimationFrame(marcarSel);
-  const fo = M.FONDOS[S.fondo];
   $('#pie').textContent = S.fam === 'spot'
-    ? 'Ilustración suelta: personas u objetos sobre blanco, sin fondo.'
-    : `Boceto del lugar: ${fo.n.toLowerCase()}.`;
+    ? 'Arrastra fichas para moverlas o sacarlas, o tócalas para acciones rápidas.'
+    : 'Toca el cielo, arrastra el sol o mueve fichas entre las 6 casillas del tablero.';
+  pintarBarraLienzo();
+}
+function pintarBarraLienzo() {
+  const bar = $('#lienzoBar');
+  if (!bar) return;
+  const fmts = [['banner','Banner'],['16:9','16:9'],['1:1','1:1'],['4:5','4:5'],['9:16','9:16']];
+  const pal = S.pal.length ? `<button type="button" class="bar-pal" data-palbtn title="Paleta SURA activa — clic para editar" aria-label="Editar paleta de colores">${S.pal.slice(0, 6).map(c => `<i style="background:${c}"></i>`).join('')}</button>` : '';
+  bar.innerHTML = fmts.map(([v, t]) => `<button type="button" data-qfmt="${v}" aria-pressed="${F.fmt === v}">${t}</button>`).join('') + pal;
 }
 
 /* ---------- pasos para ChatGPT ---------- */
@@ -284,8 +828,10 @@ function pintarPasos() {
   if (!pasos.length) { caja.innerHTML = '<div class="paso"><p>Agrega personas, un fondo o un vehículo para armar el prompt.</p></div>'; return; }
   const uno = pasos.length === 1;
   caja.className = uno ? '' : 'pasos';
-  const ICO_COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
-  const despues = `<div class="e-acciones"><button class="btn linea" data-check>Copiar check</button>${S.fam !== 'spot' ? '<button class="btn linea" data-grano>Copiar arreglo de grano</button>' : ''}</div>
+  const ICO_COPIAR = ph('copy');
+  const conRef = !!(F.ref && F.ref.usar);
+  const btnRefArr = conRef ? '<button class="btn linea" data-refarreglo>Copiar arreglo: más parecida a mi referencia</button>' : '';
+  const despues = `<div class="e-acciones"><button class="btn linea" data-check>Copiar check</button>${S.fam !== 'spot' ? '<button class="btn linea" data-grano>Copiar arreglo de grano</button>' : ''}${btnRefArr}</div>
         <p class="e-nota">Pega <b>check</b> en el mismo chat para que revise la imagen: no puede hacerlo en el mismo mensaje en que dibuja.${S.fam !== 'spot' ? ' Si salió lisa o con grano en las personas, pega el arreglo de grano.' : ''}</p>`;
   if (uno) {
     const p = pasos[0];
@@ -299,13 +845,14 @@ function pintarPasos() {
           ${p.alt ? `<button class="btn linea" data-alt="0">${esc(p.alt[0])}</button>` : ''}
         </div>
       </section>
-      ${p.refs ? `<section class="e-paso e-refs-texto"><h4>Adjunta en el mismo mensaje estas ilustraciones del banco</h4><ul class="refs">${p.refs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></section>` : ''}
+      ${p.refs ? `<section class="e-paso e-refs-texto"><h4>${conRef ? 'Adjunta tu imagen y estas del banco, en el mismo mensaje' : 'Adjunta en el mismo mensaje estas ilustraciones del banco'}</h4><ul class="refs">${conRef ? '<li><b>Tu imagen de referencia</b> (primero en ChatGPT)</li>' : ''}${p.refs.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${conRef ? '<p class="e-nota">Primero tu imagen, luego las del banco. Así ChatGPT sabe cuál es la guía de composición y cuál la de estilo.</p>' : ''}</section>` : ''}
       <section class="e-paso e-despues">
         <h4>Cuando salga la imagen</h4>
         ${despues}
       </section>
     </div>`;
     if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit)
+    caja.insertAdjacentHTML('beforeend', `<label class="soltar-atajo" tabindex="0"><input type="file" accept="image/*" class="solo-lector" data-atajo-img>${ph('image')}<div><b>¿Ya tienes la imagen de ChatGPT?</b> <span>Suéltala aquí o pega con Ctrl+V para revisarla.</span></div></label>`);
     return;
   }
   caja.innerHTML = `<p class="resumen">${esc(M.resumen())}</p>` + pasos.map((p, i) => `
@@ -317,9 +864,10 @@ function pintarPasos() {
         <button class="btn prim" data-copiar="${i}">${ICO_COPIAR}${esc(p.btn)}</button>
         ${p.alt ? `<button class="btn linea" data-alt="${i}">${esc(p.alt[0])}</button>` : ''}
       </div>
-      ${p.id === 'inicio' ? '' : `<div class="e-despues-mini">${/^(p|v)$/.test(p.id) ? despues.replace(/<button class="btn linea" data-grano>[^<]*<\/button>/, '').replace(/ Si salió lisa[^<]*/, '') : despues}</div>`}
+      ${p.id === 'inicio' ? '' : `<div class="e-despues-mini">${(() => { let d = /^(r|u)$/.test(p.id) ? despues : despues.replace(/<button class="btn linea" data-refarreglo>[^<]*<\/button>/, ''); if (/^(p|v)$/.test(p.id)) d = d.replace(/<button class="btn linea" data-grano>[^<]*<\/button>/, '').replace(/ Si salió lisa[^<]*/, ''); return d; })()}</div>`}
     </div>`).join('');
   if (window.refsBanco) window.refsBanco(caja); // referencias del banco (solo con el kit local)
+  caja.insertAdjacentHTML('beforeend', `<label class="soltar-atajo" tabindex="0"><input type="file" accept="image/*" class="solo-lector" data-atajo-img>${ph('image')}<div><b>¿Ya tienes la imagen de ChatGPT?</b> <span>Suéltala aquí o pega con Ctrl+V para revisarla.</span></div></label>`);
 }
 async function copiar(texto, msj) {
   try { await navigator.clipboard.writeText(texto); aviso(msj || 'Copiado'); }
@@ -335,7 +883,7 @@ async function copiar(texto, msj) {
 let revi = null; // {piezas, pieza, estado, probs:Set, nota}
 const zonaSoltar = (compacta) => `<label class="soltar${compacta ? ' compacta' : ''}" tabindex="0">
     <input type="file" accept="image/*" id="revImg" class="solo-lector">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><path d="M12 2v7m-3-3 3 3 3-3"/></svg>
+    ${ph('cloud-arrow-up')}
     <b>${compacta ? '¿Ya tienes la imagen? Suéltala aquí para revisarla' : 'Suelta aquí la imagen que te dio ChatGPT'}</b>
     <span>o haz clic para elegirla · también puedes pegarla con Ctrl+V</span>
   </label>`;
@@ -358,16 +906,17 @@ function pintarComparacion(r) {
     </div>`;
 }
 function pintarRevision() {
-  const caja = $('#revision');
-  if (!revi) { caja.innerHTML = `<div class="revi revi-suelta">${zonaSoltar(true)}</div>`; return; }
+  const caja = $('#revision'), dot = $('#dotRevisar');
+  if (dot) dot.hidden = !(revi && (revi.foto || Object.keys(S.done).length));
+  if (!revi) { caja.innerHTML = `<div class="revi"><h3>Revisar imagen terminada</h3>${zonaSoltar(false)}<p class="nota">Sube o pega la imagen que generó ChatGPT para compararla con tu boceto, revisar paleta y espacio de texto, o expandir el fondo.</p></div>`; return; }
   const r = revi;
   let h = `<div class="revi"><h3>¿Cómo salió en ChatGPT?</h3>`;
   h += r.foto ? pintarComparacion(r) : zonaSoltar(false);
   if (r.piezas.length > 1) h += `<div class="chips">${r.piezas.map(p => `<button data-pieza="${esc(p)}" aria-pressed="${p === r.pieza}">${esc(p)}</button>`).join('')}</div>`;
-  if (r.estado === 'guardado') h += `<p class="nota" style="color:#031163">Guardado. ${F.learnOn ? 'Lo tendremos en cuenta en los próximos prompts.' : ''}</p>`;
+  if (r.estado === 'guardado') h += `<p class="nota">Guardado. ${F.learnOn ? 'Lo tendremos en cuenta en los próximos prompts.' : ''}</p>`;
   else if (r.estado !== 'mal') h += `<div class="fila" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" data-rev="ok">Salió bien</button><button class="btn linea" data-rev="mal">Hay que corregir</button></div>`;
   else {
-    h += `<p class="nota" style="color:#031163">Marca lo que falló. Te armo un prompt corto que corrige solo eso.</p>
+    h += `<p class="nota">Marca lo que falló. Te armo un prompt corto que corrige solo eso.</p>
       <div class="chips">${M.PROB.map(p => `<button data-prob="${p[0]}" aria-pressed="${r.probs.has(p[0])}">${esc(p[1])}</button>`).join('')}</div>
       <textarea id="revNota" placeholder="Otra cosa que corregir (opcional)">${esc(r.nota)}</textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" data-rev="corregir" ${r.probs.size || r.nota.trim() ? '' : 'disabled'}>Copiar corrección</button><button class="btn linea" data-rev="cancelar">Cancelar</button></div>`;
@@ -452,6 +1001,7 @@ async function recibirImagen(archivo) {
     const l2 = biblio(), it = l2.find(x => x.nombre === nombre);
     if (it) { it.foto = reducir(img, 240, .72); guardarLS(BIBLIO, l2); }
     pintarRevision();
+    cambiarTab('revisar');
     $('#revision').scrollIntoView({behavior: 'smooth', block: 'nearest'});
     aviso('Imagen guardada en Mis ilustraciones');
   } catch (e) { aviso('No se pudo leer la imagen.'); }
@@ -459,16 +1009,29 @@ async function recibirImagen(archivo) {
 }
 
 /* ---------- prompt completo ---------- */
+let tabActiva = 'entregar';
+function cambiarTab(tab) {
+  tabActiva = tab;
+  document.querySelectorAll('.estudio-tabs [role="tab"]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#panelEntregar').hidden = tab !== 'entregar';
+  $('#panelRevisar').hidden = tab !== 'revisar';
+  $('#panelPrompt').hidden = tab !== 'prompt';
+  const c = $('#prompt');
+  c.hidden = tab !== 'prompt';
+  $('#bVer')?.setAttribute('aria-expanded', tab === 'prompt');
+  if (tab === 'prompt') pintarPrompt();
+}
 function pintarPrompt() {
   const caja = $('#prompt');
   if (caja.hidden) return;
   const pasos = M.pasos();
-  if (!pasos.length) { caja.innerHTML = ''; return; }
-  const i = pasos.findIndex(p => p.k) ;
-  const sel = Math.min(pasoVisto ?? i, pasos.length - 1);
+  if (!pasos.length) { caja.innerHTML = '<p class="nota">Agrega personas, un fondo o un vehículo para ver el prompt.</p>'; return; }
+  const i = pasos.findIndex(p => p.k);
+  const sel = Math.min(pasoVisto ?? Math.max(0, i), pasos.length - 1);
   const txt = M.promptDe(pasos[sel]);
-  const tabs = pasos.length > 1 ? `<div class="chips" style="padding:6px">${pasos.map((p, j) => `<button data-verpaso="${j}" aria-pressed="${j === sel}">${j + 1}</button>`).join('')}</div>` : '';
-  caja.innerHTML = tabs + M.grupos(txt).map(b => { const g = M.GRP[b.g] || {n: '', c: '#AEB5DD'}; return `<div class="bloque" style="--c:${g.c}"><b>${esc(g.n)}</b><pre>${esc(b.t)}</pre></div>`; }).join('');
+  const tabs = pasos.length > 1 ? `<div class="chips">${pasos.map((p, j) => `<button data-verpaso="${j}" aria-pressed="${j === sel}">Paso ${j + 1}</button>`).join('')}</div>` : '';
+  const cab = `<div class="prompt-cab"><b>Prompt completo</b><button type="button" class="btn linea chico" data-copiarprompt="${sel}">Copiar texto</button></div>`;
+  caja.innerHTML = cab + tabs + M.grupos(txt).map(b => { const g = M.GRP[b.g] || {n: '', c: '#AEB5DD'}; return `<div class="bloque" style="--c:${g.c}"><b>${esc(g.n)}</b><pre>${esc(b.t)}</pre></div>`; }).join('');
 }
 
 /* ---------- afinar ---------- */
@@ -479,67 +1042,146 @@ let abiertos = new Set();
 const opcion = o => Array.isArray(o) ? o : [o, o];
 const seg = (lbl, path, lista, val) => `<div class="campo"><span class="lbl" aria-hidden="true">${lbl}</span><div class="seg" role="group" aria-label="${esc(lbl)}">${lista.map(o => { const [v, t] = opcion(o); return `<button type="button" data-path="${path}" data-v="${esc(v)}" aria-pressed="${v === val}">${esc(cap(t))}</button>`; }).join('')}</div></div>`;
 const chs = (lbl, path, lista, val) => `<div class="campo"><span class="lbl" aria-hidden="true">${lbl}</span><div class="chips" role="group" aria-label="${esc(lbl)}">${lista.map(o => { const [v, t] = opcion(o); return `<button type="button" data-path="${path}" data-v="${esc(v)}" aria-pressed="${v === val}">${esc(cap(t))}</button>`; }).join('')}</div></div>`;
-const PLACA = {co: ['KMP 482', 'Colombia, amarilla'], cl: ['HJKL·52', 'Chile, blanca']};
+const ICO_PROD = {
+  'Seguro de carro': ph('car-profile'),
+  Moto: ph('motorcycle'),
+  Asistencia: ph('wrench'),
+  'Arriendo / hogar': ph('house-line'),
+  Empresa: ph('buildings'),
+  Mascota: ph('paw-print'),
+  Viajes: ph('airplane-tilt'),
+  'Paseo en carretera': ph('mountains'),
+  Salud: ph('heartbeat'),
+  Libre: ph('sparkle')
+};
+const ICO_CIELO = {
+  dia: ph('sun'),
+  atardecer: ph('sun-horizon'),
+  blanco: ph('cloud'),
+  noche: ph('moon-stars')
+};
+const ICO_DET = {
+  gente: ph('users-three'),
+  veh: ph('car-profile'),
+  color: ph('palette'),
+  acabado: ph('sliders-horizontal')
+};
+let detAbierto = '';
+let entActiva = 'p0';
+function abrirDet(tab) {
+  detAbierto = detAbierto === tab ? '' : tab;
+  pintarAfinar();
+}
 function pintarAfinar() {
-  const det = (id, tit, res, cuerpo, mini = '') => `<details data-id="${id}" ${abiertos.has(id) ? 'open' : ''}><summary>${tit}<em>${mini}<span>${esc(res)}</span></em></summary><div class="cuerpo">${cuerpo}</div></details>`;
+  const nav = $('#detNav'), panelDet = $('#afinar');
+  if (!nav || !panelDet) return;
+  const nGente = (S.pz.p ? S.n : 0) + S.pets.length;
+  const tabs = [
+    ['gente', 'Personas y mascotas', nGente ? String(nGente) : '0'],
+    ['veh', 'Vehículo', S.pz.v ? cap(F.vtipo) : 'No'],
+    ['color', 'Colores', `${S.pal.length}`],
+    ['acabado', 'Acabado y modo', F.estilo === 'A' ? 'Limpio' : 'Editorial']
+  ];
+  nav.innerHTML = tabs.map(([id, nom, val]) => `<button type="button" class="det-pill" role="tab" data-det="${id}" aria-selected="${detAbierto === id}">${ICO_DET[id]}<span>${nom}</span><em>${esc(val)}</em></button>`).join('');
+
+  if (!detAbierto) { panelDet.hidden = true; panelDet.innerHTML = ''; return; }
+  panelDet.hidden = false;
+
+  const cab = (tit, sub) => `<div class="dp-cab"><div><h3>${tit}</h3><p>${sub}</p></div><button type="button" class="x" data-cerrardet aria-label="Cerrar detalles">×</button></div>`;
   let h = '';
-  if (S.pz.p) {
-    const pers = S.people.map((p, i) => `<div class="tarjeta ficha-v" id="t-p${i}">
-      <div class="visor"><div class="vfig" aria-hidden="true">${Fig.persona(p, '', pielHex(p.piel)).svg}</div><span>P${i + 1}</span></div>
-      <div class="datos"><h3>Persona ${i + 1}<small>${esc(p.gen === 'no especificado' ? 'persona' : p.gen)}, ${esc(p.edad)}</small></h3>
-        ${seg('Género', `p.${i}.gen`, M.GEN, p.gen)}
-        ${seg('Edad', `p.${i}.edad`, M.EDAD, p.edad)}
-        <div class="campo"><span class="lbl">Piel</span><div class="piel">${M.PIEL.map(([n, c]) => `<button style="background:${c}" data-piel="${i}" data-v="${n}" aria-pressed="${p.piel === n}" title="${n}" aria-label="Piel ${n}"></button>`).join('')}</div></div>
-        ${seg('Complexión', `p.${i}.cuerpo`, M.CUERPO, p.cuerpo)}
-        ${chs('Cabello', `p.${i}.cab`, M.CAB, p.cab)}
-        ${chs('Color de cabello', `p.${i}.pelo`, PELOS, p.pelo || '')}
-        ${conBarba(p) ? chs('Barba', `p.${i}.barba`, BARBAS, p.barba || 'sin barba') : ''}
-        <div class="campo"><span class="lbl" aria-hidden="true">Accesorios</span><div class="chips" role="group" aria-label="Accesorios (puedes elegir varios)">${ACCES.map(a => `<button type="button" data-accp="${i}" data-v="${esc(a)}" aria-pressed="${(p.acc || []).includes(a)}">${esc(cap(a))}</button>`).join('')}</div></div>
-        ${chs('Estilo de ropa', `p.${i}.estilo`, ESTILOS_ROPA, p.estilo || '')}
-        ${chs('Emoción', `p.${i}.emo`, ['según la escena', ...M.EMO], p.emo)}
-        ${chs('Inclusión', `p.${i}.incl`, M.INCL, p.incl)}
-        ${S.pz.v ? seg('Dónde está', `p.${i}.en`, [['', 'Según la acción'], ['v', /moto/.test(F.vtipo) ? 'En la moto' : 'Dentro del vehículo'], ['fuera', 'Afuera']], p.en || '') : ''}
-        ${txt('Ropa (opcional)', `p.${i}.ropa`, p.ropa, 'chaqueta coral, gorra')}
-      </div></div>`).join('');
-    const pets = S.pets.map((m, i) => `<div class="tarjeta ficha-v" id="t-m${i}">
-      <div class="visor bajo"><div class="vfig" aria-hidden="true">${Fig.mascota(m).svg}</div><span>${esc(cap(m.tipo))}</span></div>
-      <div class="datos"><h3>Mascota ${i + 1}<button class="x" data-quitarpet="${i}" aria-label="Quitar mascota">×</button></h3>
-        ${seg('Animal', `m.${i}.tipo`, M.PTIPO, m.tipo)}
-        ${seg('Tamaño', `m.${i}.tam`, M.PTAM, m.tam)}
-        <div class="campo"><span class="lbl">Color</span><div class="piel">${M.PCOL.map(c => `<button style="background:${Fig.PCOL[c] || '#ccc'}" data-path="m.${i}.col" data-v="${esc(c)}" aria-pressed="${m.col === c}" title="${esc(c)}" aria-label="${esc(c)}"></button>`).join('')}</div></div>
-        ${chs('Dónde va', `m.${i}.donde`, M.PDONDE, m.donde)}
-      </div></div>`).join('');
-    const puntos = `<i aria-hidden="true" class="puntos">${S.people.map(p => `<b style="background:${pielHex(p.piel)}"></b>`).join('')}</i>`;
-    h += det('gente', 'Personas y mascotas', S.people.map(p => `${p.gen === 'no especificado' ? 'persona' : p.gen} ${p.edad}`).join(', '), pers + pets + `<div><button class="btn linea" data-addpet>+ Agregar mascota</button></div>`, puntos);
+  if (detAbierto === 'gente') {
+    const ents = [
+      ...(S.pz.p ? S.people.map((p, i) => ({id: 'p' + i, tipo: 'p', i, nom: `Persona ${i + 1}`, col: pielHex(p.piel)})) : []),
+      ...(S.pz.p ? S.pets.map((m, i) => ({id: 'm' + i, tipo: 'm', i, nom: cap(m.tipo), col: Fig.PCOL[m.col] || '#D9935A'})) : [])
+    ];
+    if (!ents.some(e => e.id === entActiva)) entActiva = ents[0]?.id || '';
+    const act = ents.find(e => e.id === entActiva);
+    let editor = '';
+    if (!S.pz.p || !act) {
+      editor = `<div class="vacio"><p style="margin:0 0 12px">No hay personas en la escena.</p><button type="button" class="btn prim chico" data-addp>+ Agregar persona</button></div>`;
+    } else if (act.tipo === 'p') {
+      const i = act.i, p = S.people[i];
+      const pIco = p.incl === 'silla de ruedas' ? 'wheelchair' : p.edad === 'bebé' ? 'baby' : 'user';
+      editor = `
+        <div class="perfil-card" id="t-p${i}">
+          <div class="perfil-ava">${ph(pIco)}<i class="perfil-dot" style="background:${pielHex(p.piel)}"></i></div>
+          <div class="perfil-info"><b>Persona ${i + 1}</b><span>${refManda(i) ? 'Como en tu imagen' : `${esc(cap(p.gen === 'no especificado' ? 'persona' : p.gen))} · ${esc(p.edad)} · piel ${esc(p.piel)} · ${esc(p.cab)}`}</span></div>
+          <button type="button" class="perfil-del" data-quitarp="${i}" aria-label="Quitar persona ${i + 1}">${ph('trash')}Quitar</button>
+        </div>
+        <div class="editor-fields">
+          ${refManda(i) ? refPjAviso() : `${refTomaPj(i) ? refPjNota() : ''}
+          ${seg('Género', `p.${i}.gen`, M.GEN, p.gen)}
+          ${seg('Edad', `p.${i}.edad`, M.EDAD, p.edad)}
+          <div class="campo"><span class="lbl">Tono de piel <strong>${esc(p.piel)}</strong></span><div class="piel" role="group" aria-label="Tono de piel">${M.PIEL.map(([n, c]) => `<button type="button" style="background:${c}" data-piel="${i}" data-v="${n}" aria-pressed="${p.piel === n}" title="${n}" aria-label="Piel ${n}"></button>`).join('')}</div></div>
+          ${seg('Complexión', `p.${i}.cuerpo`, M.CUERPO, p.cuerpo)}
+          ${chs('Cabello', `p.${i}.cab`, M.CAB, p.cab)}
+          ${chs('Color de cabello', `p.${i}.pelo`, PELOS, p.pelo || '')}
+          ${conBarba(p) ? chs('Barba', `p.${i}.barba`, BARBAS, p.barba || 'sin barba') : ''}
+          <div class="campo"><span class="lbl" aria-hidden="true">Accesorios</span><div class="chips" role="group" aria-label="Accesorios">${ACCES.map(a => `<button type="button" data-accp="${i}" data-v="${esc(a)}" aria-pressed="${(p.acc || []).includes(a)}">${esc(cap(a))}</button>`).join('')}</div></div>
+          ${chs('Estilo de ropa', `p.${i}.estilo`, ESTILOS_ROPA, p.estilo || '')}`}
+          ${chs('Emoción individual', `p.${i}.emo`, ['según la escena', ...M.EMO], p.emo)}
+          ${chs('Inclusión', `p.${i}.incl`, M.INCL, p.incl)}
+          ${S.pz.v ? seg('Dónde está', `p.${i}.en`, [['', 'Según la acción'], ['v', /moto/.test(F.vtipo) ? 'En la moto' : 'Dentro del vehículo'], ['fuera', 'Afuera']], p.en || '') : ''}
+          ${refManda(i) ? '' : txt('Ropa específica (opcional)', `p.${i}.ropa`, p.ropa, 'chaqueta coral, gorra')}
+        </div>`;
+    } else {
+      const i = act.i, m = S.pets[i];
+      editor = `
+        <div class="perfil-card" id="t-m${i}">
+          <div class="perfil-ava">${ph(PET_ICO[m.tipo] || 'paw-print')}<i class="perfil-dot" style="background:${Fig.PCOL[m.col] || '#D9935A'}"></i></div>
+          <div class="perfil-info"><b>${esc(cap(m.tipo))}</b><span>Tamaño ${esc(m.tam)} · ${esc(m.col)} · ${esc(m.donde)}</span></div>
+          <button type="button" class="perfil-del" data-quitarpet="${i}" aria-label="Quitar mascota">${ph('trash')}Quitar</button>
+        </div>
+        <div class="editor-fields">
+          ${seg('Animal', `m.${i}.tipo`, M.PTIPO, m.tipo)}
+          ${seg('Tamaño', `m.${i}.tam`, M.PTAM, m.tam)}
+          <div class="campo"><span class="lbl">Pelaje <strong>${esc(m.col)}</strong></span><div class="piel" role="group" aria-label="Color de mascota">${M.PCOL.map(c => `<button type="button" style="background:${Fig.PCOL[c] || '#ccc'}" data-path="m.${i}.col" data-v="${esc(c)}" aria-pressed="${m.col === c}" title="${esc(c)}" aria-label="${esc(c)}"></button>`).join('')}</div></div>
+          ${chs('Dónde va', `m.${i}.donde`, M.PDONDE, m.donde)}
+        </div>`;
+    }
+    h = cab('Personas y mascotas', 'Selecciona un personaje para editar sus detalles en vivo') + `
+      <div class="ent-bar">
+        ${ents.map(e => `<button type="button" class="ent-pill" data-ent="${e.id}" aria-pressed="${e.id === entActiva}"><i class="dot-p" style="background:${e.col}"></i>${esc(e.nom)}</button>`).join('')}
+        ${S.n < 8 ? '<button type="button" class="ent-add" data-addp>+ Persona</button>' : ''}
+        ${S.pz.p ? '<button type="button" class="ent-add" data-addpet>+ Mascota</button>' : ''}
+      </div>${editor}`;
+  } else if (detAbierto === 'veh') {
+    h = cab('Vehículo', 'Tipo, color, vista, estado y formato de placa') + `
+      <div class="toggle-row">
+        <div><b>Vehículo en escena</b><span>${S.pz.v ? `${cap(F.vtipo)} ${sinHex(F.vcolor)}` : 'Sin vehículo por ahora'}</span></div>
+        <button type="button" class="btn ${S.pz.v ? 'linea' : 'prim'} chico" data-toggle-veh>${S.pz.v ? 'Quitar vehículo' : 'Agregar vehículo'}</button>
+      </div>`;
+    if (S.pz.v) {
+      h += `<div class="perfil-card" id="t-veh"><div class="perfil-ava">${ph(VEH_ICO[F.vtipo] || 'car-profile')}<i class="perfil-dot" style="background:${hexDe(F.vcolor)}"></i></div><div class="perfil-info"><b>${esc(cap(F.vtipo))}</b><span>${esc(sinHex(F.vcolor))} · vista ${esc(F.vvista)} · placa ${F.pais === 'co' ? 'Colombia' : 'Chile'}</span></div></div>
+        <div class="campo"><span class="lbl">Tipo de vehículo</span><div class="vtipos">${M.VTIPO.map(v => `<button type="button" data-path="F.vtipo" data-v="${esc(v)}" aria-pressed="${F.vtipo === v}"><span class="vt" aria-hidden="true">${ph(VEH_ICO[v] || 'car-profile')}</span>${esc(cap(v))}</button>`).join('')}</div></div>
+        <div class="campo"><span class="lbl">Color <strong>${esc(sinHex(F.vcolor))}</strong></span><div class="piel">${M.VCOL.map(c => `<button type="button" style="background:${hexDe(c)}" data-path="F.vcolor" data-v="${esc(c)}" aria-pressed="${F.vcolor === c}" title="${esc(sinHex(c))}" aria-label="${esc(sinHex(c))}"></button>`).join('')}</div></div>
+        ${seg('Vista', 'F.vvista', M.VVISTA, F.vvista)}
+        ${/moto|scooter/i.test(F.vtipo) ? '' : chs('Estado', 'F.vestado', /gr[uú]a/i.test(F.vtipo) ? M.VEST.filter(x => !/maletas/.test(x)) : M.VEST, F.vestado)}
+        <div class="campo"><span class="lbl">Placa</span><div class="placas">${Object.entries(PLACA).map(([k, [n, t]]) => `<button type="button" data-path="F.pais" data-v="${k}" aria-pressed="${F.pais === k}"><span class="placa ${k}">${n}${k === 'cl' ? '<small aria-hidden="true">CHILE</small>' : ''}</span>${t}</button>`).join('')}</div><p class="nota">El prompt inventa la placa con el formato del país. Nunca sale «ABC 123».</p></div>`;
+    }
+  } else if (detAbierto === 'color') {
+    h = cab('Paleta de colores SURA', 'Lo ideal son 5 a 7 colores con azul dominante y 1 o 2 acentos cálidos') + `
+      <div class="paleta">${M.PAL.map(([n, c]) => `<button type="button" class="sw" style="background:${c}" data-pal="${c}" aria-pressed="${S.pal.includes(c)}" title="${n} ${c}" aria-label="${n}"></button>`).join('')}</div>
+      <div><button type="button" class="btn linea chico" data-palreset>Volver a la paleta del producto</button></div>`;
+  } else if (detAbierto === 'acabado') {
+    const modos = [['rapido', 'Una imagen con referencias del banco', 'Lo más rápido: 1 mensaje + 2 o 3 referencias del banco.'],
+      ['uno', 'Una imagen sin adjuntar nada', 'Un solo prompt largo con todas las reglas de estilo.'],
+      ['tres', 'Piezas por separado y luego unirlas', 'Personajes, fondo y vehículo aparte y después la escena final.'],
+      ['pasos', 'Pieza por pieza, un prompt cada una', 'Más control, más pasos.']];
+    h = cab('Acabado, extras y modo ChatGPT', 'Personaliza textura, detalles del escenario y cómo generar en ChatGPT') + `
+      <div class="acabados">${M.ESTILOS.map(([v, t]) => `<button type="button" data-path="F.estilo" data-v="${v}" aria-pressed="${F.estilo === v}"><i aria-hidden="true" class="muestra m-${v}"></i><b>${esc(t)}</b><span>${v === 'A' ? 'El principal del banco' : 'Solo cuando se pide'}</span></button>`).join('')}</div>
+      ${chs('Recurso especial', 'F.recurso', M.RECURSOS, F.recurso)}
+      <div class="rejilla">
+        ${S.pz.e ? txt('Lugar exacto', 'F.esc', F.esc, M.FONDOS[S.fondo].lugar) : ''}
+        ${S.pz.e ? txt('Un detalle especial', 'F.temporada', F.temporada, 'luces de Navidad, lluvia suave') : ''}
+        ${txt('Otros detalles', 'F.extra', F.extra, 'una maleta naranja')}
+        ${txt('Nombre del chat', 'F.nombre', F.nombre, M.nombreChat())}
+      </div>
+      <div class="campo"><span class="lbl">Cómo trabajar con ChatGPT</span><div class="modos">${modos.map(m => `<button type="button" class="modo" data-modo="${m[0]}" aria-pressed="${S.modo === m[0]}"><div><b>${m[1]}</b><span>${m[2]}</span></div></button>`).join('')}</div></div>
+      ${S.modo === 'tres' ? seg('Cómo entrega las piezas', 'S.entrega', [['juntas', 'Todas en un mensaje'], ['galeria', 'Una por mensaje'], ['hoja', 'En una sola hoja']], S.entrega) : ''}
+      ${S.modo !== 'rapido' ? `<label class="campo" style="display:flex;gap:8px;align-items:center;color:inherit"><input type="checkbox" data-path="F.refs" ${F.refs ? 'checked' : ''} style="width:auto;min-height:0"> También adjunto ilustraciones del banco</label>` : ''}`;
   }
-  if (S.pz.v) {
-    const tipos = `<div class="campo"><span class="lbl">Tipo</span><div class="vtipos">${M.VTIPO.map(v => `<button type="button" data-path="F.vtipo" data-v="${esc(v)}" aria-pressed="${F.vtipo === v}"><span class="vt" aria-hidden="true">${figVeh(v, hexDe(F.vcolor), []).svg}</span>${esc(cap(v))}</button>`).join('')}</div></div>`;
-    const colores = `<div class="campo"><span class="lbl">Color</span><div class="piel">${M.VCOL.map(c => `<button style="background:${hexDe(c)}" data-path="F.vcolor" data-v="${esc(c)}" aria-pressed="${F.vcolor === c}" title="${esc(sinHex(c))}" aria-label="${esc(sinHex(c))}"></button>`).join('')}</div></div>`;
-    const placas = `<div class="campo"><span class="lbl">Placa</span><div class="placas">${Object.entries(PLACA).map(([k, [n, t]]) => `<button type="button" data-path="F.pais" data-v="${k}" aria-pressed="${F.pais === k}"><span class="placa ${k}">${n}${k === 'cl' ? '<small aria-hidden="true">CHILE</small>' : ''}</span>${t}</button>`).join('')}</div><p class="nota">El prompt inventa la placa con el formato del país. Nunca sale «ABC 123».</p></div>`;
-    h += det('veh', 'Vehículo', `${cap(F.vtipo)}, vista ${F.vvista}, placa de ${F.pais === 'co' ? 'Colombia' : 'Chile'}`, `
-      <div class="visor ancho" id="t-veh"><div class="vfig" aria-hidden="true">${figVeh().svg}</div><span>${esc(cap(F.vtipo))}</span></div>
-      ${tipos}${colores}${seg('Vista', 'F.vvista', M.VVISTA, F.vvista)}${chs('Estado', 'F.vestado', M.VEST, F.vestado)}${placas}`, `<i class="vmini" aria-hidden="true">${figVeh().svg}</i>`);
-  }
-  h += det('color', 'Colores', `${S.pal.length} colores`, `<p class="nota">La paleta real del banco. Lo ideal son 5 a 7, con azul dominante y uno o dos acentos cálidos.</p>
-    <div class="paleta">${M.PAL.map(([n, c]) => `<button class="sw" style="background:${c}" data-pal="${c}" aria-pressed="${S.pal.includes(c)}" title="${n} ${c}" aria-label="${n}"></button>`).join('')}</div>
-    <div><button class="btn linea" data-palreset>Volver a la paleta del producto</button></div>`, `<i aria-hidden="true" class="puntos cuad">${S.pal.slice(0, 8).map(c => `<b style="background:${c}"></b>`).join('')}</i>`);
-  h += det('acabado', 'Acabado y extras', (F.estilo === 'A' ? 'Limpio y vibrante' : 'Editorial con grano') + (F.recurso ? ', con recurso especial' : ''), `
-    <div class="acabados">${M.ESTILOS.map(([v, t]) => `<button type="button" data-path="F.estilo" data-v="${v}" aria-pressed="${F.estilo === v}"><i aria-hidden="true" class="muestra m-${v}"></i><b>${esc(t)}</b><span>${v === 'A' ? 'El principal del banco' : 'Solo cuando se pide'}</span></button>`).join('')}</div>
-    ${chs('Recurso especial', 'F.recurso', M.RECURSOS, F.recurso)}
-    <div class="rejilla">
-    ${S.pz.e ? txt('Lugar exacto', 'F.esc', F.esc, M.FONDOS[S.fondo].lugar) : ''}
-    ${S.pz.e ? txt('Un detalle especial', 'F.temporada', F.temporada, 'luces de Navidad, lluvia suave') : ''}
-    ${txt('Otros detalles', 'F.extra', F.extra, 'una maleta naranja')}
-    ${txt('Nombre del chat', 'F.nombre', F.nombre, M.nombreChat())}</div>`);
-  const modos = [['rapido', 'Una imagen con referencias del banco', 'Lo más rápido. Un solo mensaje y adjuntas 2 o 3 ilustraciones del banco.'],
-    ['uno', 'Una imagen, sin adjuntar nada', 'Un solo prompt largo con todas las reglas de estilo.'],
-    ['tres', 'Piezas por separado y luego unirlas', 'Personajes, fondo y vehículo aparte, y después la escena final con ediciones cortas.'],
-    ['pasos', 'Pieza por pieza, un prompt cada una', 'Más control, más pasos.']];
-  const nombreModo = modos.find(m => m[0] === S.modo)?.[1] || modos[0][1];
-  h += det('modo', 'Cómo trabajar con ChatGPT', nombreModo, `<div class="modos">${modos.map(m => `<button class="modo" data-modo="${m[0]}" aria-pressed="${S.modo === m[0]}"><div><b>${m[1]}</b><span>${m[2]}</span></div></button>`).join('')}</div>
-    ${S.modo === 'tres' ? seg('Cómo entrega las piezas', 'S.entrega', [['juntas', 'Todas en un mensaje'], ['galeria', 'Una por mensaje'], ['hoja', 'En una sola hoja']], S.entrega) : ''}
-    ${S.modo !== 'rapido' ? `<label class="campo" style="display:flex;gap:8px;align-items:center;color:inherit"><input type="checkbox" data-path="F.refs" ${F.refs ? 'checked' : ''} style="width:auto;min-height:0"> También adjunto ilustraciones del banco</label>` : ''}`);
-  $('#afinar').innerHTML = h;
+  panelDet.innerHTML = h;
 }
 
 /* ---------- popovers de la frase ---------- */
@@ -555,7 +1197,7 @@ function creaSeccion() {
   const disp = new Set(creativasDisp()), act = CREATIVAS[creaTm()];
   const visor = k => `<button type="button" class="visor-crea" data-set-crea="${k}" aria-pressed="${creaTm() === k}" aria-label="${esc(cap(TOMAS[k][0]) + '. ' + TOMAS[k][1])}" title="${esc(TOMAS[k][1])}"><span class="vc-cuadro" aria-hidden="true">${creaIco(k)}</span><span class="vc-nom">${esc(cap(TOMAS[k][0]))}</span></button>`;
   return `<section class="crea-sec" aria-label="Tomas creativas">
-    <div class="crea-cab"><h4>Tomas creativas</h4><button type="button" class="crea-azar" data-toma-azar><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7" cy="7" r="1.4" fill="currentColor"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/><circle cx="13" cy="13" r="1.4" fill="currentColor"/></svg>Sorpréndeme</button></div>
+    <div class="crea-cab"><h4>Tomas creativas</h4><button type="button" class="crea-azar" data-toma-azar>${ph('dice-three')}Sorpréndeme</button></div>
     <p class="crea-lee" aria-live="polite">${act ? `<b>${esc(cap(act[0]))}.</b> ${esc(act[1])} Se suma a la distancia de arriba; toca otra vez para quitarla.` : 'Se suma a la distancia de arriba: por ejemplo, plano general en ojo de pez.'}</p>
     ${CREA_GRUPOS.map(([g, ks]) => { const l = ks.filter(k => disp.has(k)); return l.length ? `<div class="crea-grupo" role="group" aria-label="${g}"><h5>${g}</h5><div class="crea-rejilla">${l.map(visor).join('')}</div></div>` : ''; }).join('')}
   </section>`;
@@ -565,55 +1207,66 @@ const op = (attr, val, act, tit, desc = '', ico = '') => `<button class="op" dat
 const ratio = (w, h) => { const k = 26 / Math.max(w, h); return `<svg viewBox="0 0 44 30"><rect x="${22 - w * k / 2}" y="${15 - h * k / 2}" width="${w * k}" height="${h * k}" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>`; };
 function contenidoPop(k) {
   switch (k) {
-    case 'fam': return `<h4>Tipo de ilustración</h4><div class="ops">${Object.entries(M.FAMD).map(([v, [t, d]]) => op('set-fam', v, S.fam === v, t, d, FAMSVG[v])).join('')}</div>`;
+    case 'fam': return `<div class="ops">${Object.entries(M.FAMD).map(([v, [t, d]]) => op('set-fam', v, S.fam === v, t, d, FAMSVG[v])).join('')}</div>`;
     case 'acc': {
       const ideas = (S.pz.v ? M.ACC_V.map(a => a.replace('{v}', /moto/.test(F.vtipo) ? 'moto' : 'carro')) : M.ACC_N);
-      return `<h4>¿Qué pasa en la escena?</h4><textarea id="accTxt" placeholder="una pareja va de paseo en su carro">${esc(F.acc)}</textarea>
-        <h4>Ideas</h4><div class="ideas">${ideas.map(a => `<button data-idea="${esc(a)}">${esc(cap(a))}</button>`).join('')}</div>
-        <div class="pie-pop"><button class="btn prim" data-listo>Listo</button></div>`;
+      return `<textarea id="accTxt" placeholder="una pareja va de paseo en su carro">${esc(F.acc)}</textarea>
+        <h4>Ideas rápidas</h4><div class="ideas">${ideas.map(a => `<button data-idea="${esc(a)}">${esc(cap(a))}</button>`).join('')}</div>
+        <div class="pie-pop"><button class="btn prim chico" data-listo>Listo</button></div>`;
     }
-    case 'fondo': return `<h4>¿Dónde pasa?</h4><div class="fondos"><button data-set-blanco aria-pressed="${S.fam === 'spot'}" title="Personas u objetos sobre blanco, sin piso, cielo ni escenario."><i class="ph ph-blanco"></i><span>Fondo blanco</span></button>${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fam !== 'spot' && S.fondo === v}" title="${esc(f.d)}"><i class="ph">${FondosWire.svg(v)}</i><span>${esc(f.n)}</span></button>`).join('')}</div>`;
-    case 'cielo': return `<h4>Cielo</h4><div class="ops dos">${Object.entries(M.CIELO).map(([v, c]) => op('set-cielo', v, S.cielo === v, c.n)).join('')}</div>`;
+    case 'fondo': return `<div class="fondos"><button data-set-blanco aria-pressed="${S.fam === 'spot'}" title="Personas u objetos sobre blanco, sin piso, cielo ni escenario."><span class="ph ph-blanco">${ph('selection-slash')}</span><span>Fondo blanco</span></button>${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fam !== 'spot' && S.fondo === v}" title="${esc(f.d)}"><span class="ph ph-stage cielo-${esc(S.cielo || 'dia')}">${escenarioSvg(v, S.cielo || 'dia')}</span><span>${esc(f.n)}</span></button>`).join('')}</div>`;
+    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div>`;
     case 'gente': return `<h4>Personas</h4><div class="conta"><button data-n="-1" aria-label="Una persona menos">−</button><b>${S.pz.p ? S.n : 0}</b><button data-n="1" aria-label="Una persona más">+</button><span class="nota">Exactamente las que aparecen. Ni una más.</span></div>
-      ${S.pz.p ? `<div class="fila-fig" aria-hidden="true">${grupo([...S.people.map(p => Fig.persona(p, '', pielHex(p.piel))), ...S.pets.map(m => Fig.mascota(m))]).html}</div>` : ''}
       ${S.pz.p ? `<h4>Mascotas</h4><div class="chips">${M.PTIPO.map(t => `<button data-addpet="${t}">+ ${t}</button>`).join('')}${S.pets.length ? `<button data-quitarpets>Sin mascotas</button>` : ''}</div>` : ''}
       <p class="nota">Edad, piel, cabello y ropa de cada uno están en «Afinar detalles».</p>`;
-    case 'veh': return `<h4>Vehículo</h4><div class="ops dos">${op('set-veh', '', !S.pz.v, 'Sin vehículo')}${M.VTIPO.map(v => op('set-veh', v, S.pz.v && F.vtipo === v, cap(v), '', figVeh(v, hexDe(F.vcolor), []).svg)).join('')}</div>
+    case 'veh': return `<div class="ops dos">${op('set-veh', '', !S.pz.v, 'Sin vehículo', '', opIco('prohibit'))}${M.VTIPO.map(v => op('set-veh', v, S.pz.v && F.vtipo === v, cap(v), '', opIco(VEH_ICO[v] || 'car-profile'))).join('')}</div>
       ${S.pz.v ? `<h4>Color</h4><div class="sws">${M.VCOL.map(c => `<button class="sw" style="background:${hexDe(c)}" data-set-vcolor="${esc(c)}" aria-pressed="${F.vcolor === c}" title="${esc(c)}" aria-label="${esc(sinHex(c))}"></button>`).join('')}</div>` : ''}`;
-    case 'emo': return `<h4>¿Qué se siente? Puedes elegir varias</h4><div class="chips">${M.EMO.map(e => `<button data-emo="${e}" aria-pressed="${S.emo.includes(e)}">${e}</button>`).join('')}</div>
+    case 'emo': return `<p class="nota">Puedes elegir varias emociones para la escena.</p><div class="chips">${M.EMO.map(e => `<button data-emo="${e}" aria-pressed="${S.emo.includes(e)}">${e}</button>`).join('')}</div>
       <p class="nota">Las emociones difíciles se dibujan contenidas y con la ayuda en camino.</p>`;
-    case 'texto': return `<h4>Espacio para el texto</h4><div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
+    case 'texto': return `<div class="ops dos">${M.TXT.map(([v, t]) => op('set-texto', v, F.texto === v, t)).join('')}</div>`;
     case 'toma': return `<h4>Distancia</h4><div class="ops">${Object.entries(TOMAS).filter(([v]) => !CREATIVAS[v]).map(([v, [t, d]]) => op('set-toma', v, distTm() === v, cap(t), d, tomaIco(v))).join('')}</div>
       ${creaSeccion()}`;
-    case 'luz': return `<h4>Luz y sombra</h4><div class="ops">${Object.entries(LUZ).map(([v, [t, d]]) => op('set-luz', v, (F.luz || '') === v, cap(t), d, luzIco(v))).join('')}</div><p class="nota">Siempre en formas planas, como el banco: nada de brillos, degradados de render ni sombras en la cara.</p>`;
-    case 'libre': return `<h4>¿Dónde va la acción?</h4><div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
-    case 'fmt': return `<h4>Formato</h4><div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
+    case 'luz': return `<div class="ops">${Object.entries(LUZ).map(([v, [t, d]]) => op('set-luz', v, (F.luz || '') === v, cap(t), d, luzIco(v))).join('')}</div><p class="nota">Siempre en formas planas, como el banco: nada de brillos, degradados de render ni sombras en la cara.</p>`;
+    case 'libre': return `<div class="ops">${M.LIB.map(([v, t]) => op('set-libre', v, F.libre === v, t)).join('')}</div>`;
+    case 'fmt': return `<div class="ops">${Object.entries(M.FMTN).map(([v, t]) => op('set-fmt', v, F.fmt === v, t, '', ratio(...AR[v]))).join('')}</div>`;
   }
   return '';
 }
+const POP_TIT = {fam:'Tipo de ilustración',acc:'¿Qué pasa en la escena?',fondo:'¿Dónde pasa?',cielo:'Cielo',gente:'Personas y mascotas',veh:'Vehículo',emo:'Emoción',texto:'Espacio para el texto',toma:'Toma y ángulo de cámara',luz:'Luz y sombra',libre:'Posición de la acción',fmt:'Formato'};
+const envolverPop = (k, html) => `<div class="pop-cab"><h4>${esc(POP_TIT[k] || 'Editar')}</h4><button type="button" class="x" data-listo aria-label="Cerrar">×</button></div><div class="pop-cuerpo">${html}</div>`;
 function abrirPop(btn) {
   cerrarPop();
   fichaAbierta = btn.dataset.k;
   btn.setAttribute('aria-expanded', 'true');
-  pop.innerHTML = contenidoPop(fichaAbierta);
+  pop.classList.toggle('pop-ancho', fichaAbierta === 'toma' || fichaAbierta === 'fondo');
+  pop.innerHTML = envolverPop(fichaAbierta, contenidoPop(fichaAbierta));
   pop.hidden = false;
   colocarPop(btn);
-  (pop.querySelector('textarea') || pop.querySelector('[aria-pressed=true]') || pop.querySelector('button'))?.focus({preventScroll: true});
+  (pop.querySelector('textarea') || pop.querySelector('[aria-pressed=true]') || pop.querySelector('.pop-cuerpo button'))?.focus({preventScroll: true});
 }
 function colocarPop(btn) {
-  if (innerWidth <= 600) return;
+  if (innerWidth <= 640) { pop.style.left = ''; pop.style.top = ''; return; }
   const r = btn.getClientRects()[0] || btn.getBoundingClientRect();
-  const w = pop.offsetWidth;
-  pop.style.left = Math.max(12, Math.min(scrollX + r.left, scrollX + innerWidth - w - 12)) + 'px';
-  pop.style.top = (scrollY + r.bottom + 10) + 'px';
+  const w = pop.offsetWidth, h = pop.offsetHeight, pad = 12, padTop = 72;
+  const left = Math.max(pad, Math.min(r.left, innerWidth - w - pad));
+  const abajo = innerHeight - r.bottom - pad;
+  const arriba = r.top - padTop;
+  let top;
+  if (h <= abajo || abajo >= arriba) top = Math.min(r.bottom + 8, innerHeight - h - pad);
+  else top = Math.max(padTop, r.top - h - 8);
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(Math.max(padTop, top)) + 'px';
 }
 function refrescarPop() {
   if (!fichaAbierta) return;
   const b = document.querySelector(`.ficha[data-k="${fichaAbierta}"]`);
   if (!b) return cerrarPop();
   b.setAttribute('aria-expanded', 'true');
+  const cuerpo = pop.querySelector('.pop-cuerpo'), sc = cuerpo ? cuerpo.scrollTop : 0;
   const foco = document.activeElement?.dataset; const clave = foco && Object.keys(foco)[0];
-  pop.innerHTML = contenidoPop(fichaAbierta);
+  pop.classList.toggle('pop-ancho', fichaAbierta === 'toma' || fichaAbierta === 'fondo');
+  pop.innerHTML = envolverPop(fichaAbierta, contenidoPop(fichaAbierta));
+  const nuevoCuerpo = pop.querySelector('.pop-cuerpo'); if (nuevoCuerpo) nuevoCuerpo.scrollTop = sc;
   colocarPop(b);
   if (clave) pop.querySelector(`[data-${clave.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(foco[clave])}"]`)?.focus({preventScroll: true});
 }
@@ -662,7 +1315,7 @@ const contarBiblio = () => { $('#nBiblio').textContent = biblio().length || ''; 
 
 /* ---------- pintar todo ---------- */
 function pintar(conAfinar = true) {
-  pintarFrase(); pintarLienzo(); pintarPasos(); pintarRevision(); pintarPrompt();
+  pintarFrase(); pintarRef(); pintarLienzo(); pintarPasos(); pintarRevision(); pintarPrompt();
   if (conAfinar) pintarAfinar();
   refrescarPop();
   $('#bDeshacer').disabled = !hist.length;
@@ -672,16 +1325,19 @@ let tAviso;
 function aviso(t) { const el = $('#toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tAviso); tAviso = setTimeout(() => el.classList.remove('ver'), 2400); }
 
 /* ---------- eventos ---------- */
-$('#prods').innerHTML = Object.keys(M.PROD).map(p => `<button data-p="${esc(p)}">${esc(p)}</button>`).join('');
+$('#prods').innerHTML = Object.keys(M.PROD).map(p => `<button type="button" data-p="${esc(p)}"><span class="p-ico" aria-hidden="true">${ICO_PROD[p] || ICO_PROD.Libre}</span><span>${esc(p)}</span></button>`).join('');
 $('#prods').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cambio(() => aplicarProducto(b.dataset.p)); });
+$('#detNav')?.addEventListener('click', e => { const b = e.target.closest('[data-det]'); if (b) abrirDet(b.dataset.det); });
 $('#frase').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ficha')) { e.preventDefault(); e.target.click(); } });
 $('#frase').addEventListener('click', e => { const b = e.target.closest('.ficha'); if (!b) return; if (fichaAbierta === b.dataset.k) cerrarPop(); else abrirPop(b); });
 $('#avisos').addEventListener('click', e => {
   const f = e.target.closest('[data-fix]')?.dataset.fix; if (!f) return;
+  if (f === 'accion') { const b = document.querySelector('#frase .ficha[data-k="acc"]'); if (b) abrirPop(b); return; }
   cambio(() => {
     if (f === 'gente') { S.n = M.contarGente(); S.pz.p = true; }
     if (f === 'lado') F.libre = /izquierda/.test(F.texto) ? 'en la mitad derecha' : /derecha/.test(F.texto) ? 'en la mitad izquierda' : 'en el centro';
     if (f === 'persona') { S.pz.p = true; S.n = Math.max(1, S.n); }
+    if (f === 'veh') S.pz.v = true;
   });
 });
 pop.addEventListener('click', e => {
@@ -722,7 +1378,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!pop.hidden) cerrarPop(true); else if (!panel.hidden) cerrarPanel(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); deshacer(); }
 });
-addEventListener('resize', () => { if (fichaAbierta) colocarPop(document.querySelector(`.ficha[data-k="${fichaAbierta}"]`)); });
+addEventListener('resize', () => {
+  if (fichaAbierta) colocarPop(document.querySelector(`.ficha[data-k="${fichaAbierta}"]`));
+  pintarLienzo();
+});
+addEventListener('scroll', () => { if (fichaAbierta) colocarPop(document.querySelector(`.ficha[data-k="${fichaAbierta}"]`)); }, {passive: true});
 
 // Afinar: selects, inputs y botones
 const ponerRuta = (path, v) => {
@@ -739,22 +1399,55 @@ $('#afinar').addEventListener('change', e => {
 });
 let tInp;
 $('#afinar').addEventListener('input', e => {
-  const p = e.target.dataset.path; if (!p || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
+  const p = e.target.dataset.path; if (!p || (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') || e.target.type === 'checkbox') return;
   if (!tInp) hist.push(foto());
   clearTimeout(tInp); tInp = setTimeout(() => { tInp = null; }, 800);
   ponerRuta(p, e.target.value); pintar(false);
 });
-$('#afinar').addEventListener('toggle', e => { const id = e.target.dataset.id; if (id) e.target.open ? abiertos.add(id) : abiertos.delete(id); }, true);
 $('#afinar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('cerrardet' in d) { detAbierto = ''; pintarAfinar(); return; }
+  if ('refManual' in d) return cambio(() => { F.ref = {...F.ref, manual: true}; });
+  if ('refAuto' in d) return cambio(() => { F.ref = {...F.ref, manual: false}; });
+  if (d.ent) { entActiva = d.ent; pintarAfinar(); return; }
+  if ('toggleVeh' in d) return cambio(() => { S.pz.v = !S.pz.v; if (!S.pz.v) S.people.forEach(p => { if (p.en === 'v') p.en = ''; }); });
+  if (d.idea) return cambio(() => { F.acc = d.idea; const n = M.contarGente(); S.n = n; S.pz.p = true; });
+  if (d.setFam) return cambio(() => { S.fam = d.setFam; });
+  if ('setBlanco' in d) return cambio(() => { if (S.fam !== 'spot') F.famAntes = S.fam; S.fam = 'spot'; });
+  if (d.setFondo) return cambio(() => { if (S.fam === 'spot') S.fam = F.famAntes && F.famAntes !== 'spot' ? F.famAntes : 'banner'; const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); if (d.setFondo === 'frente' || d.setFondo === 'parabrisas') entrarFrente(); });
+  if (d.setCielo) return cambio(() => { S.cielo = d.setCielo; });
+  if (d.emo) return cambio(() => { S.emo = S.emo.includes(d.emo) ? S.emo.filter(x => x !== d.emo) : [...S.emo, d.emo]; });
+  if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
+  if ('setToma' in d) return cambio(() => { if (CREATIVAS[F.toma]) F.crea = F.toma; F.toma = d.setToma; });
+  if ('setCrea' in d) return cambio(() => { const c = creaTm(); if (CREATIVAS[F.toma]) F.toma = ''; F.crea = c === d.setCrea ? '' : d.setCrea; });
+  if ('setLuz' in d) return cambio(() => { F.luz = d.setLuz; });
+  if ('tomaAzar' in d) { const l = creativasDisp().filter(k => k !== creaTm()); return cambio(() => { if (CREATIVAS[F.toma]) F.toma = ''; F.crea = l[Math.floor(Math.random() * l.length)]; }); }
   if (d.path && d.v !== undefined) return cambio(() => ponerRuta(d.path, d.v));
   if (d.piel) cambio(() => { S.people[+d.piel].piel = d.v; });
   if (d.accp) cambio(() => { const p = S.people[+d.accp], a = p.acc || []; p.acc = a.includes(d.v) ? a.filter(x => x !== d.v) : [...a, d.v]; });
-  if ('addpet' in d) cambio(() => S.pets.push(M.mascota()));
-  if (d.quitarpet) cambio(() => S.pets.splice(+d.quitarpet, 1));
+  if ('addp' in d) cambio(() => { S.pz.p = true; S.n = Math.min(8, S.n + 1); entActiva = 'p' + (S.n - 1); });
+  if (d.quitarp) cambio(() => { S.people.splice(+d.quitarp, 1); S.n = S.people.length; if (!S.n) { S.pz.p = false; S.n = 1; } entActiva = 'p0'; });
+  if ('addpet' in d) cambio(() => { S.pets.push(M.mascota()); entActiva = 'm' + (S.pets.length - 1); });
+  if (d.quitarpet) cambio(() => { S.pets.splice(+d.quitarpet, 1); entActiva = 'p0'; });
   if (d.pal) cambio(() => { S.pal = S.pal.includes(d.pal) ? S.pal.filter(c => c !== d.pal) : [...S.pal, d.pal]; if (!S.pal.length) S.pal = [d.pal]; });
   if ('palreset' in d) cambio(() => { S.pal = [...M.PROD[S.prod].pal]; });
   if (d.modo) cambio(() => { S.modo = d.modo; S.done = {}; pasoVisto = null; });
+});
+$('#lienzoBar')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('palbtn' in d) { detAbierto = 'color'; pintarAfinar(); $('#afinar')?.scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+  if (d.qfmt) return cambio(() => { F.fmt = d.qfmt; });
+  if (d.qlib) return cambio(() => { F.libre = d.qlib; });
+  if ('qtxt' in d) return cambio(() => { F.texto = d.qtxt; });
+});
+document.querySelector('.estudio-tabs')?.addEventListener('click', e => {
+  const b = e.target.closest('[role="tab"]'); if (b) cambiarTab(b.dataset.tab);
+});
+$('#bTema')?.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('sura-tema', next); } catch (e) {}
+  aviso(next === 'dark' ? 'Tema oscuro activado' : 'Tema claro activado');
 });
 
 // Pasos y copia
@@ -763,10 +1456,12 @@ $('#pasos').addEventListener('click', e => {
   const pasos = M.pasos();
   if ('check' in b.dataset) return copiar('check', 'Copiado. Pégalo en el chat cuando salga la imagen.');
   if ('grano' in b.dataset) return copiar(granoArreglo(), 'Copiado. Pégalo en el mismo chat de la imagen.');
+  if ('refarreglo' in b.dataset) return copiar(refArreglo(), 'Copiado. Pégalo en el mismo chat de la imagen.');
   if (b.dataset.alt) { const p = pasos[+b.dataset.alt]; return copiar(p.alt[1](), 'Nombre copiado'); }
   const p = pasos[+b.dataset.copiar]; if (!p) return;
   const texto = M.promptDe(p);
   copiar(texto, pasos.length === 1 ? 'Prompt copiado. Pégalo en ChatGPT.' : `Paso ${+b.dataset.copiar + 1} copiado`);
+  if (!sinMov()) document.querySelectorAll('#lienzo .sujeto').forEach((el, idx) => { setTimeout(() => { el.classList.remove('anim-celebrate'); void el.offsetWidth; el.classList.add('anim-celebrate'); setTimeout(() => el.classList.remove('anim-celebrate'), 760); }, idx * 55); });
   S.done[p.id] = true;
   if (p.rev) revi = {piezas: p.rev, pieza: p.rev[p.rev.length - 1], estado: '', probs: new Set(), nota: ''};
   if (p.id === pasos.find(x => x.k)?.id || pasos.length === 1) guardarEnBiblio();
@@ -807,19 +1502,51 @@ document.addEventListener('paste', e => { if (e.target.closest && e.target.close
 $('#revision').addEventListener('input', e => { if (e.target.id === 'revNota') { revi.nota = e.target.value; const b = $('#revision [data-rev=corregir]'); if (b) b.disabled = !(revi.probs.size || revi.nota.trim()); } });
 $('#revision').addEventListener('change', e => { if (e.target.id === 'learnOn') { F.learnOn = e.target.checked; pintarPasos(); pintarPrompt(); guardarLS(BORRADOR, foto()); } });
 
-$('#bVer').addEventListener('click', () => { const c = $('#prompt'); c.hidden = !c.hidden; $('#bVer').setAttribute('aria-expanded', !c.hidden); $('#bVer').textContent = c.hidden ? 'Ver el prompt completo' : 'Ocultar el prompt'; pintarPrompt(); });
-$('#prompt').addEventListener('click', e => { const b = e.target.closest('[data-verpaso]'); if (b) { pasoVisto = +b.dataset.verpaso; pintarPrompt(); } });
+$('#pasos').addEventListener('change', e => { if (e.target.matches('[data-atajo-img]')) recibirImagen(e.target.files[0]); });
+$('#pasos').addEventListener('dragover', e => { const z = e.target.closest('.soltar-atajo'); if (z) { e.preventDefault(); z.classList.add('encima'); } });
+$('#pasos').addEventListener('dragleave', e => { const z = e.target.closest('.soltar-atajo'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('encima'); });
+$('#pasos').addEventListener('drop', e => { const z = e.target.closest('.soltar-atajo'); if (!z) return; e.preventDefault(); z.classList.remove('encima'); recibirImagen(e.dataTransfer.files[0]); });
+$('#pasos').addEventListener('keydown', e => { const z = e.target.closest('.soltar-atajo'); if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); z.querySelector('input')?.click(); } });
+
+$('#bVer').addEventListener('click', () => { cambiarTab(tabActiva === 'prompt' ? 'entregar' : 'prompt'); });
+$('#prompt').addEventListener('click', e => {
+  const b = e.target.closest('[data-verpaso]'); if (b) { pasoVisto = +b.dataset.verpaso; pintarPrompt(); return; }
+  const c = e.target.closest('[data-copiarprompt]'); if (c) { const p = M.pasos()[+c.dataset.copiarprompt]; if (p) copiar(M.promptDe(p), 'Prompt copiado'); }
+});
 
 $('#bDeshacer').addEventListener('click', deshacer);
 $('#bSorpresa').addEventListener('click', () => cambio(() => {
   const prods = Object.keys(M.PROD).filter(p => p !== S.prod && p !== 'Libre');
   aplicarProducto(prods[Math.floor(Math.random() * prods.length)]);
   M.RAND.escena(); M.RAND.fondo(); M.RAND.personas(); if (S.pz.v) M.RAND.vehiculo();
+  for (let i = 0; i < 40 && !lugarCabe(); i++) M.RAND.fondo();
+  ajustarRoles();
+  if (F.crea && !creativasDisp().includes(F.crea)) F.crea = '';
   revi = null;
 }));
 $('#bBiblio').addEventListener('click', panelBiblio);
 $('#bGpt').addEventListener('click', panelGpt);
-$('#marca').addEventListener('click', e => { e.preventDefault(); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
+$('#marca').addEventListener('click', e => { e.preventDefault(); quitarRef(false); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.toma = ''; F.crea = ''; F.luz = ''; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
+
+// Eventos de la sección plegable "Partir de una imagen (opcional)"
+$('#refToggle')?.addEventListener('click', () => { refAbierto = !refAbierto; pintarRef(); });
+$('#refInput')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) cargarRefArchivo(f); });
+$('#refCuerpo')?.addEventListener('click', e => {
+  const drop = e.target.closest('#refDrop');
+  if (drop) { $('#refInput')?.click(); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if ('refCambiar' in d) { $('#refInput')?.click(); return; }
+  if ('refQuitar' in d) { quitarRef(true); return; }
+  if (d.refToma && REF_TOMAS[d.refToma] && F.ref?.usar) { cambio(() => { F.ref = {...F.ref, toma: d.refToma}; }); return; }
+  if (d.refFmt && AR[d.refFmt]) { cambio(() => { F.fmt = d.refFmt; }); aviso(`Formato cambiado a ${M.FMTN[d.refFmt]}`); }
+});
+$('#refCuerpo')?.addEventListener('change', e => {
+  if (e.target.id === 'refCalco' && F.ref?.usar) cambio(() => { F.ref = {...F.ref, calco: e.target.checked}; });
+});
+$('#refCuerpo')?.addEventListener('dragover', e => { const z = e.target.closest('#refDrop'); if (z) { e.preventDefault(); z.classList.add('encima'); } });
+$('#refCuerpo')?.addEventListener('dragleave', e => { const z = e.target.closest('#refDrop'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('encima'); });
+$('#refCuerpo')?.addEventListener('drop', e => { const z = e.target.closest('#refDrop'); if (!z) return; e.preventDefault(); z.classList.remove('encima'); const f = e.dataTransfer?.files?.[0]; if (f) cargarRefArchivo(f); });
 velo.addEventListener('click', cerrarPanel);
 panel.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -836,7 +1563,14 @@ const previo = leerLS(BORRADOR, null);
 if (previo) { try { poner(previo); } catch (e) { aplicarProducto('Seguro de carro'); } }
 else aplicarProducto('Seguro de carro');
 if (CREATIVAS[F.toma]) { F.crea = F.toma; F.toma = ''; }
+if (F.ref && F.ref.usar) refAbierto = true;
 sincronizar(); contarBiblio(); pintar();
+if (F.ref && F.ref.usar) {
+  refDBLeer().then(val => {
+    if (val) { refPonerUrl(val); pintar(); }
+    else if (!refMem) { delete F.ref; refAbierto = false; pintar(); }
+  });
+}
 /* ---------- expandir el fondo de una imagen ya hecha ---------- */
 const SALIDA = {banner: [1440, 720], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920]};
 const LADO_T = {izq: 'a la izquierda', centro: 'al centro', der: 'a la derecha'};
@@ -922,157 +1656,26 @@ async function recortarResultado(archivo) {
 
 /* ---------- toma y espacio para texto: se agregan al prompt que arma el motor ---------- */
 function tomaIco(v) {
-  const k = {'': 0, gpg: 1, pg: 2, pa: 3, pm: 4, pp: 5, pd: 6}[v];
-  const alto = [0, 8, 16, 22, 28, 40, 40][k], y = 26 - alto;
-  return `<svg viewBox="0 0 44 30" aria-hidden="true"><rect x="2" y="2" width="40" height="26" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>${k ? `<circle cx="22" cy="${y + alto * .12}" r="${alto * .12}" fill="currentColor"/><path d="M${22 - alto * .16} 28 V${y + alto * .3} H${22 + alto * .16} V28" fill="currentColor"/>` : '<path d="M15 15 h14 M22 8 v14" stroke="currentColor" stroke-width="1.6"/>'}</svg>`;
+  const m = {'':'magic-wand', gpg:'panorama', pg:'frame-corners', pa:'user-rectangle', pm:'user-focus', pp:'smiley', pd:'magnifying-glass-plus'};
+  return opIco(m[v] || 'camera');
 }
-function ajustarPrompt(p, t) {
-  if (typeof t !== 'string' || !p) return t;
-  const id = p.id || '', final = id === 'r' || id === 'u';
-  const tm = distTm(), cr = creaTm(), lejos = !CERCA.test(S.fondo);
-  const toma = !lejos ? '' : [
-    tm ? `TOMA (manda sobre cualquier otra indicación de distancia o de cuerpo entero): ${TOMAS[tm][2]}` : '',
-    cr ? `TOMA CREATIVA (${tm ? 'se combina con la distancia de la TOMA; si chocan, manda esta' : 'manda sobre cualquier otra indicación de distancia'}; también manda sobre la perspectiva, el encuadre y "nada cortado"; mantiene el estilo plano del banco): ${TOMAS[cr][2]}` : ''
-  ].filter(Boolean).join('\n\n');
-  const zona = F.texto && S.fam !== 'spot' ? `ESPACIO PARA TEXTO (obligatorio; revísalo antes de entregar): ${ZONA_TXT[F.texto]} queda como fondo continuo y sencillo (cielo, pared o paisaje lejano con muy poco detalle), sin personas, cabezas, manos, vehículos ni objetos. Toda la acción cabe en el resto del cuadro. Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona.` : '';
-  if (toma && (CORTA.test(tm) || CORTA.test(cr))) t = t.replace(/; nada cortado por el borde/g, '').replace(/, sin cortes:/g, ':').replace(/ nada cortado por el borde\./g, '');
-  const extra = [toma, zona].filter(Boolean).join('\n\n');
-  if (!extra) return t;
-  if (final) return /\nCOMPOSICIÓN/.test(t) ? t.replace(/\nCOMPOSICIÓN/, '\n' + extra + '\n\nCOMPOSICIÓN') : t + '\n\n' + extra;
-  if (id === 'f1' && toma) return t + '\n' + toma;
-  if ((id === 'e' || id === 'f0') && zona) return t + '\n' + zona;
-  return t;
-}
-/* ---------- pulido final del prompt: sin contradicciones, más corto y con el trazo primero ---------- */
-const CERCA = /^(frente|parabrisas|cabina)$/;     // vistas pegadas al carro: no usan la toma
-const TRAZO = 'LO MÁS IMPORTANTE · TRAZO: SIN CONTORNO EXTERIOR. Personas, animales, vehículos y objetos se separan del fondo solo por el color, nunca con una línea alrededor de la silueta. La línea fina azul marino #031163, dibujada a mano, va SOLO por dentro: rasgos de la cara, pliegues y costuras de la ropa, puertas, ventanas y rines del vehículo, rizos de las copas. Sin esas líneas interiores la imagen no sirve.';
-const REFS = 'REFERENCIA DE ESTILO: si adjunto ilustraciones del banco SURA, son la referencia principal. La imagen debe parecer hecha por el mismo ilustrador (mismo trazo, proporciones, paleta y nivel de detalle), sin copiar sus personajes ni su escena. Nunca un vector genérico de stock.';
-const COLOCAR = `CÓMO COLOCAR LOS ELEMENTOS:
-- Todo sobre el mismo piso y en la misma perspectiva: pies y llantas tocan el suelo, nada flota; el vehículo sigue las líneas de fuga y va en su carril.
-- Escala real: un adulto mide un poco menos que una puerta y la llanta llega a la rodilla. La cámara está a la altura de los ojos: las cabezas de quienes están de pie quedan cerca del horizonte.
-- Las personas se miran entre ellas o miran lo que hacen. Si van en el carro, el conductor al volante a la izquierda y todos visibles con el cinturón.
-- Lo cercano tapa lo lejano y nada tapa una cara. Sombras planas hacia el mismo lado. Nada pegado al borde.`;
-const COLOCAR_SPOT = 'CÓMO COLOCAR LOS ELEMENTOS: escala real entre personas, animales y vehículo; las personas se miran entre ellas o miran lo que hacen; solo una sombra plana de color bajo pies y llantas; mucho aire alrededor y nada cortado.';
-const COLOCAR_CERCA = 'CÓMO COLOCAR LOS ELEMENTOS: las caras de los ocupantes son lo principal y nada las tapa; el cinturón cruzado en diagonal en cada uno. Aquí SÍ se permite cortar el carro y a las personas por los bordes.';
 function luzIco(v) {
-  const sol = '<circle cx="34" cy="8" r="4" fill="currentColor"/>';
-  const fig = '<circle cx="16" cy="9" r="3" fill="currentColor"/><rect x="13" y="13" width="6" height="11" rx="2" fill="currentColor"/>';
-  const d = v === '' ? '<ellipse cx="16" cy="25" rx="7" ry="1.6" fill="currentColor" opacity=".45"/>'
-    : v === 'integrada' ? `${sol}<path d="M13 24 L4 27 L11 27 L19 24Z" fill="currentColor" opacity=".45"/><rect x="16" y="13" width="3" height="11" fill="currentColor" opacity=".45"/>`
-    : `${sol}<path d="M13 24 L-1 28 L9 28 L19 24Z" fill="currentColor" opacity=".7"/><rect x="16" y="13" width="3" height="11" fill="currentColor" opacity=".7"/><rect x="24" y="14" width="7" height="10" fill="currentColor" opacity=".7"/>`;
-  return `<svg viewBox="0 0 44 30" aria-hidden="true"><path d="M2 24 H42" stroke="currentColor" stroke-width="1"/>${fig}${d}</svg>`;
+  return opIco(v === 'marcada' ? 'sun' : v === 'integrada' ? 'sun-dim' : 'circle-half');
 }
-function luzBloque() {
-  const nivel = F.luz || '';
-  if (!nivel) return '';
-  const fuerte = nivel === 'marcada', spot = S.fam === 'spot', fondo = S.fondo, cielo = S.cielo;
-  // la luz entra por el lado contrario a la acción, salvo en contraluz
-  const lado = /izquierda/.test(F.libre || '') ? 'la derecha' : 'la izquierda', otro = lado === 'la derecha' ? 'la izquierda' : 'la derecha';
-  const contraluz = creaTm() === 'c_contraluz';
-  let fuente;
-  if (spot) fuente = `luz de estudio desde ${lado} y arriba`;
-  else if (fondo === 'cabina' || fondo === 'parabrisas') fuente = cielo === 'noche' ? 'la luz de la calle y del tablero entra por el parabrisas' : 'la luz del día entra por el parabrisas y las ventanas';
-  else if (fondo === 'interior') fuente = `la luz entra por una ventana a ${lado}`;
-  else if (contraluz) fuente = 'el sol está detrás de la acción, frente a la cámara';
-  else if (cielo === 'atardecer') fuente = `sol bajo desde ${lado}, cálido`;
-  else if (cielo === 'noche') fuente = 'faroles, ventanas encendidas y faros del vehículo';
-  else if (cielo === 'blanco') fuente = `luz suave y difusa desde ${lado}`;
-  else fuente = `sol alto desde ${lado}`;
-  const largo = contraluz ? 'hacia la cámara' : `hacia ${otro}`;
-  const sombras = spot
-    ? `una sola sombra plana bajo los pies (y bajo las llantas o la mascota), alargada ${largo}${fuerte ? ', bien definida' : ''}; sin piso ni escenario`
-    : cielo === 'noche' && !/^(cabina|parabrisas|interior)$/.test(fondo)
-      ? `charcos de luz plana en crema o amarillo lima pálido bajo los faroles y delante de los faros; personas y vehículo con su lado iluminado y su sombra plana ${largo}; el resto del ambiente en índigo`
-      : `cada persona, mascota, vehículo, árbol y edificio proyecta su sombra plana sobre el piso ${largo}${cielo === 'atardecer' || contraluz || fuerte ? ', larga' : ', corta'}; los edificios y árboles dan sombra plana sobre la calle o el pasto, y si una persona queda dentro de esa sombra, su ropa toma el tono de sombra`;
-  const volumen = `en ropa, carrocería, edificios y árboles, el lado que mira a la luz va en su color y el lado contrario lleva un solo plano de sombra con borde limpio${fuerte ? ', más oscuro y con más contraste' : ''}`;
-  const borde = cielo === 'atardecer' || contraluz ? ' Un filo cálido plano en coral o crema marca el borde que mira al sol.' : '';
-  return `LUZ Y SOMBRA (integra la escena con la luz del ambiente): ${fuente}. Sombras: ${sombras}. Volumen: ${volumen}.${borde} Todo en formas planas de color con borde limpio, como el resto de la ilustración: sombras en lavanda #8089C4 o índigo #28318C con algo de transparencia, nunca negro ni gris; sin degradados de render, desenfoque, brillos, halos ni destellos. Las caras y la piel siguen en un solo color plano, sin sombras. Todas las sombras van hacia el mismo lado.`;
+function refPjAviso() {
+  return `<div class="ref-pj">${refUrl ? `<img src="${refUrl}" alt="">` : ''}<div><b>Se ve como en tu imagen</b><span>ChatGPT toma de tu foto el género, la edad, la piel, el cabello, la barba, la ropa y los accesorios. Aquí solo eliges la emoción y lo demás de la escena.</span><button type="button" class="ref-pj-btn" data-ref-manual>Personalizar de todos modos</button></div></div>`;
 }
-function luzPrompt(p, t) {
-  if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '') || !F.luz) return t;
-  const b = luzBloque();
-  if (!b) return t;
-  // lo que hoy dice "solo color plano" ahora deja entrar las sombras planas
-  t = t.replace(/carrocería y vidrios en un solo color plano, sin reflejos ni brillos/g, 'carrocería y vidrios en color plano, con un plano de sombra del lado contrario a la luz, sin reflejos ni brillos')
-       .replace(/Vidrios, carrocerías y superficies en un solo color plano, sin brillos, reflejos ni destellos\./g, 'Vidrios, carrocerías y superficies en color plano con sus sombras planas (ver LUZ Y SOMBRA), sin brillos, reflejos ni destellos.')
-       .replace(/Sin brillos, reflejos, halos ni iluminación cinematográfica\./g, 'Sin brillos, reflejos, halos ni iluminación cinematográfica: la luz y la sombra van solo como formas planas (ver LUZ Y SOMBRA).');
-  // el bloque va justo antes de ACABADO (o al final si no hay ACABADO)
-  return /\nACABADO:/.test(t) ? t.replace(/\nACABADO:/, `\n${b}\n\nACABADO:`) : t + '\n\n' + b;
-}
-
-// GRANO: ChatGPT tiende a dejar los degradados lisos o a poner ruido gris de foto en toda la imagen.
-// Este bloque describe el grano real del banco (punteado de dos colores tipo risografía) y dónde va y dónde no.
-function granoBloque() {
-  if (S.fam === 'spot') return 'GRANO (como en las ilustraciones adjuntas): fondo blanco puro y limpio, sin grano. Solo se permite un punteado fino tipo risografía (stippled grain, puntitos de 1 a 2 px de un color de la paleta) en la sombra del piso y en objetos inertes grandes; nunca en personas, caras, piel, ropa ni animales.';
-  const suave = F.estilo === 'A';
-  const noche = S.cielo === 'noche', tarde = S.cielo === 'atardecer' || creaTm() === 'c_contraluz';
-  const cielo = noche ? 'en el cielo de noche, del azul profundo arriba al azul SURA abajo' : tarde ? 'en el cielo de atardecer, del naranja arriba al amarillo pálido en el horizonte' : S.cielo === 'blanco' ? 'en las fachadas, el piso y lo lejano que se funden a blanco' : 'en el cielo de día, del azul claro arriba al casi blanco del horizonte';
-  const dentro = /^(interior|cabina)$/.test(S.fondo);
-  return 'GRANO (míralo en las ilustraciones adjuntas y en la muestra de grano): el grano del banco es un punteado fino tipo risografía (stippled / dithered grain): puntitos de 1 a 2 px de dos colores de la paleta que se mezclan para formar los degradados. No es ruido gris de foto, ni película, ni desenfoque, ni una capa encima de toda la imagen. '
-    + `Va ${suave ? 'fino pero visible' : 'bien visible'} al ver la imagen al 100 %: ${cielo}; ${dentro ? 'en las paredes y el piso del interior y en lo que se ve por las ventanas' : 'en el piso o la vía, en el pasto lejano y en montañas, árboles y edificios del fondo'}. `
-    + 'Es más denso donde un color pasa a otro (el borde oscuro del degradado, el horizonte, el pie de las montañas) y se aclara hacia el centro de cada masa de color. '
-    + 'Personas, caras, piel, ropa, animales, vehículos de primer plano y árboles cercanos van en color plano limpio, sin un solo punto de grano: ese contraste entre fondo granulado y figuras limpias es parte del estilo.';
-}
-function granoPrompt(p, t) {
-  if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
-  t = t.replace(/Grano solo sutil en el cielo; nunca en personas, animales ni plantas\./g, 'Grano según el bloque GRANO.')
-       .replace(/; grano solo muy sutil en el cielo/g, '; grano según el bloque GRANO')
-       .replace(/grano visible en cielo, piso, lejanía y sombras/g, 'grano según el bloque GRANO');
-  const b = granoBloque();
-  return /\nACABADO:/.test(t) ? t.replace(/\nACABADO:/, `\n${b}\n\nACABADO:`) : t + '\n\n' + b;
-}
-// arreglo para pedir en el mismo chat cuando la imagen salió lisa o con grano en las personas
-function granoArreglo() {
-  return 'Edita la imagen anterior sin cambiar nada más (misma composición, personas, colores y líneas). Solo corrige el grano para que sea igual al de las ilustraciones del banco que adjunté: '
-    + granoBloque().replace(/^GRANO \([^)]*\): /, '')
-    + ' Si alguna persona, cara, ropa o animal tiene grano o textura, déjalo en color plano limpio.';
-}
-
-function pulirPrompt(p, t) {
-  if (typeof t !== 'string' || !p || !/^(r|u)$/.test(p.id || '')) return t;
-  const spot = S.fam === 'spot', cerca = !spot && CERCA.test(S.fondo), pegado = cerca && /^(parabrisas|cabina)$/.test(S.fondo);
-  const conVeh = S.pz && S.pz.v, conToma = !!((distTm() || creaTm()) && !cerca);
-  // la lista "CÓMO COLOCAR" larga se cambia por la corta (o por la de vista cercana)
-  t = t.replace(/CÓMO COLOCAR LOS ELEMENTOS[^\n]*\n(?:- [^\n]*\n?)+/, () => (cerca ? COLOCAR_CERCA : spot ? COLOCAR_SPOT : COLOCAR) + '\n');
-  // líneas que sobran o chocan
-  const fuera = [
-    /^Deja la .* de la imagen limpia y clara para poner texto\.$/,        // lo dice ESPACIO PARA TEXTO (o se pidió sin texto)
-    /^ILUSTRACIÓN COMPLETA EN UN SOLO PASO\.$/,
-  ];
-  if (spot) fuera.push(/^ESPACIO PARA LA ACCIÓN:/);
-  if (pegado) fuera.push(/^PLACA:/, /^Completo dentro del lienzo/, /^ESPACIO PARA LA ACCIÓN:/, /^PROFUNDIDAD EN 4 CAPAS/);
-  t = t.split('\n').filter(l => !fuera.some(r => r.test(l.trim()))).join('\n');
-  // vista pegada al carro: nada de placa, llantas ni "sin cortes"
-  if (pegado) t = t.replace(/ Placa [^.]*\.( Caracteres inventados[^.]*\.)?/g, '').replace(/; llantas completas y visibles/g, '').replace(/, sin cortes:/g, ':').replace(/; nada cortado por el borde/g, '').replace(/ nada cortado por el borde\./g, '');
-  if (cerca) t = t.replace(/Si no cabe, aleja la cámara o achica la escena: nunca invadas esa zona./, 'En esta vista esa franja es el cielo sobre el techo del carro: nunca invadas esa zona.');
-  // la mascota en una vista pegada va atrás, asomada
-  if (pegado && S.pets.length) t = t.replace(/(\n\d\. (?:perro|gato|loro|conejo)[^\n;]*)(;|\n)/, '$1, en el asiento de atrás asomado entre los dos de adelante, con arnés$2');
-  // el porcentaje de la composición choca con el de la toma
-  if (conToma) t = t.replace(/ ?Encuadre: [^.\n]*entre el 25 y el 45 % de la altura\.?/g, '').replace(/ ?Personas entre el 25 y el 45 % de la altura de la imagen\./g, '');
-  // la vía para el vehículo: no aplica sin vehículo y en la playa es un camino junto a la arena
-  t = t.replace(/, con una vía, calle o camino visible y en perspectiva donde irá el vehículo \(nunca solo arena o pasto\)/,
-    !conVeh ? '' : S.fondo === 'playa' ? ', con un camino, malecón o parqueadero junto a la arena donde está el vehículo' : '$&');
-  // profundidad en una línea
-  t = t.replace(/^PROFUNDIDAD EN 4 CAPAS:.*$/m, 'PROFUNDIDAD: primer plano más oscuro que enmarca un borde; plano medio con línea fina en ventanas y copas; fondo más claro y simple, algunos elementos solo en línea; cielo amplio y limpio.');
-  // el check va en otro mensaje: ChatGPT no escribe después de dibujar
-  t = t.replace(/muéstrala, dime en una línea qué no cumplió la guía y espera mi indicación\./, 'muéstrala y espera mi indicación. Cuando escriba check, haz el CHECK SURA de las instrucciones del proyecto.');
-  // trazo (la corrección que más se repite) y referencia de estilo, arriba de todo
-  const cab = t.match(/^TÍTULO[^\n]*\n[^\n]*\n\n/);
-  const ini = [TRAZO, /referencia de estilo/i.test(t) ? '' : REFS].filter(Boolean).join('\n\n') + '\n\n';
-  t = cab ? cab[0] + ini + t.slice(cab[0].length) : ini + t;
-  return t.replace(/\n{3,}/g, '\n\n');
-}
-{ const base = M.promptDe; M.promptDe = p => granoPrompt(p, luzPrompt(p, pulirPrompt(p, ajustarPrompt(p, base(p))))); pintar(); }
+{ const base = M.promptDe; M.promptDe = compilarPrompt(base); pintar(); }
 
 /* ---------- la vista previa reacciona al clic ---------- */
 function saltar(el) { el.classList.remove('salta'); void el.offsetWidth; el.classList.add('salta'); }
 function irA(dest) {
-  const sec = dest === 'veh' ? 'veh' : 'gente';
-  abiertos.add(sec); pintarAfinar();
-  const t = document.getElementById('t-' + dest);
+  if (dest === 'veh') detAbierto = 'veh';
+  else { entActiva = dest; detAbierto = 'gente'; }
+  pintarAfinar();
+  const t = document.getElementById('t-' + dest) || $('#afinar');
   if (!t) return;
   t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
-  t.classList.remove('destello'); void t.offsetWidth; t.classList.add('destello');
 }
 var selPz = null; // pieza seleccionada en la vista previa: 'veh', 'p0', 'm1'…
 const nombrePieza = ir => ir === 'veh' ? (F.vtipo === 'SUV' ? 'el SUV' : 'el vehículo') : ir[0] === 'p' ? `la persona ${+ir.slice(1) + 1}` : `${/a$/.test(S.pets[+ir.slice(1)]?.tipo || '') ? 'la' : 'el'} ${S.pets[+ir.slice(1)]?.tipo || 'mascota'}`;
@@ -1084,14 +1687,46 @@ function marcarSel() {
   if (!f) { selPz = null; return; }
   f.classList.add('selPz');
   const rl = L.getBoundingClientRect(), rf = f.getBoundingClientRect();
-  const x = Math.min(rl.width - 90, Math.max(90, rf.left - rl.left + rf.width / 2));
-  const arriba = rf.top - rl.top > 52;
-  L.insertAdjacentHTML('beforeend', `<div class="herr${arriba ? '' : ' abajo'}" role="toolbar" aria-label="Acciones para ${esc(nombrePieza(selPz))}" style="left:${x}px;top:${arriba ? rf.top - rl.top - 10 : rf.bottom - rl.top + 10}px">
-    <button data-herr="editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Editar</button>
-    <button data-herr="quitar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Quitar</button></div>`);
+  const arriba = rf.top - rl.top > 64;
+
+  // Globito de acciones rápidas sincronizado con el estado real de motor.js
+  let botones = '';
+  if (selPz === 'veh') {
+    const colV = hexDe(F.vcolor);
+    botones = `<button type="button" data-herr="vcolor" title="Cambiar color"><i class="herr-sw" style="background:${colV}"></i>Color</button>`
+      + `<button type="button" data-herr="vtipo" title="Cambiar tipo de vehículo">${ph(VEH_ICO[F.vtipo] || 'car-profile')}Tipo</button>`;
+  } else if (selPz[0] === 'p') {
+    const p = S.people[+selPz.slice(1)];
+    if (p) {
+      const emos = [['alegría', 'smiley', 'Feliz'], ['calma', 'smiley-meh', 'Calma'], ['preocupación', 'smiley-nervous', 'Serio']];
+      botones = emos.map(([v, ic, t]) => `<button type="button" data-herr="pemo" data-v="${v}" aria-pressed="${p.emo === v}">${ph(ic)}${t}</button>`).join('');
+      if (S.pz.v) botones += `<button type="button" data-herr="pen" aria-pressed="${p.en === 'v'}">${ph('steering-wheel')}${p.en === 'v' ? 'Afuera' : 'Al carro'}</button>`;
+    }
+  } else if (selPz[0] === 'm') {
+    const m = S.pets[+selPz.slice(1)];
+    if (m) {
+      botones = `<button type="button" data-herr="mtipo">${ph(PET_ICO[m.tipo] || 'paw-print')}Animal</button>`
+        + `<button type="button" data-herr="mtam">${ph('arrows-out-simple')}${esc(cap(m.tam))}</button>`;
+    }
+  }
+  botones += `<span class="herr-sep" aria-hidden="true"></span><button type="button" data-herr="editar">${ph('sliders-horizontal')}Editar</button><button type="button" data-herr="quitar">${ph('trash')}Quitar</button>`;
+
+  L.insertAdjacentHTML('beforeend', `<div class="herr${arriba ? '' : ' abajo'}" role="toolbar" aria-label="Acciones para ${esc(nombrePieza(selPz))}">${botones}</div>`);
+  const bar = L.querySelector('.herr');
+  const bw = bar ? bar.offsetWidth : 240;
+  const cx = rf.left - rl.left + rf.width / 2;
+  const x = Math.min(rl.width - bw / 2 - 8, Math.max(bw / 2 + 8, cx));
+  bar.style.left = Math.round(x) + 'px';
+  bar.style.top = Math.round(arriba ? rf.top - rl.top - 10 : rf.bottom - rl.top + 10) + 'px';
 }
 function quitarPieza(ir) {
   const nom = nombrePieza(ir);
+  const L = $('#lienzo');
+  const el = L.querySelector(`.fg[data-ir="${ir}"]`);
+  if (el && L._dom) {
+    const rl = L.getBoundingClientRect(), re = el.getBoundingClientRect();
+    pufEnTablero(L, ((re.left + re.width / 2 - rl.left) / rl.width) * 100, ((re.top + re.height / 2 - rl.top) / rl.height) * 100);
+  }
   cambio(() => {
     if (ir === 'veh') { S.pz.v = false; S.people.forEach(p => { if (p.en === 'v') p.en = ''; }); }
     else if (ir[0] === 'p') { S.people.splice(+ir.slice(1), 1); S.n = S.people.length; if (!S.n) { S.pz.p = false; S.n = 1; } }
@@ -1101,20 +1736,243 @@ function quitarPieza(ir) {
   const menciona = ir === 'veh' ? /carro|auto|moto|veh[ií]culo|camioneta|van|suv|gr[uú]a/i.test(F.acc) : false;
   aviso(menciona ? `Quitaste ${nom}. La frase todavía lo menciona: cámbiala si hace falta.` : `Quitaste ${nom}. Puedes deshacerlo.`);
 }
+
+/* ---------- Interacciones jugables del tablero (cielo, sol, cámara, globito y arrastre a 6 casillas) ---------- */
+let arrastreTab = null, pendTab = null, solArr = false, recienArrastro = false;
+const CAM_PASOS = [
+  ['', '', 'Normal'],
+  ['pm', '', 'Cerca'],
+  ['', 'c_contra', 'Desde abajo'],
+  ['', 'c_picado', 'Desde arriba']
+];
+function ciclarCamaraTab() {
+  const tm = distTm(), cr = creaTm();
+  const idx = CAM_PASOS.findIndex(([t, c]) => t === tm && c === cr);
+  const sig = CAM_PASOS[(idx + 1) % CAM_PASOS.length];
+  cambio(() => { F.toma = sig[0]; F.crea = sig[1]; });
+  aviso(`Cámara: ${sig[2]}`);
+}
+function slotMasCercano(clientX, clientY) {
+  const r = $('#lienzo').getBoundingClientRect();
+  const pad = 28;
+  if (clientX < r.left - pad || clientX > r.right + pad || clientY < r.top - pad || clientY > r.bottom + pad) return null;
+  const px = ((clientX - r.left) / r.width) * 100, py = ((clientY - r.top) / r.height) * 100;
+  let best = null, bestD = 1e9;
+  SLOTS_TAB.forEach(s => {
+    const dx = px - s.x, dy = (py - (s.y - 8)) * 1.4;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) { bestD = d; best = s; }
+  });
+  return best;
+}
+function marcarSlotHot(id) {
+  $('#lienzo').querySelectorAll('.slot-tab').forEach(el => el.classList.toggle('is-hot', el.dataset.slot === id));
+}
+function agregarDesdeBandeja(kind, slot) {
+  cambio(() => {
+    if (slot) {
+      F.libre = slot.libre;
+      if (slot.toma) F.toma = slot.toma;
+      else if (F.toma === 'gpg') F.toma = '';
+    }
+    if (kind === 'persona') { S.pz.p = true; S.n = Math.min(8, (S.pz.p ? S.n : 0) + 1); entActiva = 'p' + (S.n - 1); }
+    else if (kind === 'mascota') { S.pz.p = true; S.pets.push(M.mascota()); entActiva = 'm' + (S.pets.length - 1); }
+    else if (kind === 'vehiculo') {
+      if (!S.pz.v) S.pz.v = true;
+      else { const i = M.VTIPO.indexOf(F.vtipo); F.vtipo = M.VTIPO[(i + 1) % M.VTIPO.length]; }
+    }
+  });
+}
+function iniciarArrastreTab(e, info) {
+  const L = $('#lienzo');
+  selPz = null; marcarSel();
+  L.classList.add('show-slots');
+  const ghost = document.createElement('div');
+  ghost.className = 'tab-drag-ghost';
+  if (info.source === 'board' && info.el) {
+    ghost.innerHTML = info.el.querySelector('.chip-card')?.outerHTML || '';
+    info.el.classList.add('is-dragging');
+  } else {
+    const mapIco = {persona: 'user', mascota: 'paw-print', vehiculo: 'car-profile'};
+    const mapNom = {persona: 'Persona', mascota: 'Mascota', vehiculo: cap(F.vtipo)};
+    ghost.innerHTML = `<span class="chip-card chip-per"><span class="chip-ava" style="background:#0332C6">${ph(mapIco[info.kind] || 'sparkle')}</span><span class="chip-txt"><b>${esc(mapNom[info.kind])}</b><small>Soltar en casilla</small></span></span>`;
+  }
+  document.body.appendChild(ghost);
+
+  arrastreTab = {
+    ...info, ghost, pointerId: e.pointerId,
+    x: e.clientX, y: e.clientY, lastX: e.clientX,
+    angle: 0, angVel: 0, hot: slotMasCercano(e.clientX, e.clientY), raf: 0
+  };
+  marcarSlotHot(arrastreTab.hot?.id || null);
+
+  const tick = () => {
+    if (!arrastreTab) return;
+    const vx = Math.max(-40, Math.min(40, arrastreTab.x - arrastreTab.lastX));
+    arrastreTab.lastX = arrastreTab.x;
+    if (!sinMov()) {
+      const target = Math.max(-18, Math.min(18, vx * .75));
+      arrastreTab.angVel += (target - arrastreTab.angle) * .22;
+      arrastreTab.angVel *= .76;
+      arrastreTab.angle += arrastreTab.angVel;
+    } else arrastreTab.angle = 0;
+    const w = arrastreTab.ghost.offsetWidth || 96, h = arrastreTab.ghost.offsetHeight || 46;
+    arrastreTab.ghost.style.transform = `translate3d(${(arrastreTab.x - w / 2).toFixed(1)}px, ${(arrastreTab.y - h / 2).toFixed(1)}px, 0) rotate(${arrastreTab.angle.toFixed(1)}deg) scale(1.06)`;
+    arrastreTab.raf = requestAnimationFrame(tick);
+  };
+  arrastreTab.raf = requestAnimationFrame(tick);
+}
+function terminarArrastreTab(cancelado) {
+  if (!arrastreTab) return;
+  cancelAnimationFrame(arrastreTab.raf);
+  const d = arrastreTab;
+  arrastreTab = null;
+  const L = $('#lienzo');
+  L.classList.remove('show-slots');
+  marcarSlotHot(null);
+  d.ghost.remove();
+  if (d.el) d.el.classList.remove('is-dragging');
+  recienArrastro = true;
+  setTimeout(() => { recienArrastro = false; }, 120);
+  if (cancelado) return;
+
+  if (d.hot) {
+    if (d.source === 'tray') {
+      agregarDesdeBandeja(d.kind, d.hot);
+    } else {
+      cambio(() => {
+        F.libre = d.hot.libre;
+        if (d.hot.toma) F.toma = d.hot.toma;
+        else if (F.toma === 'gpg') F.toma = '';
+      });
+      const el2 = L.querySelector(`.fg[data-ir="${d.ir}"]`);
+      if (el2 && !sinMov()) { el2.classList.remove('anim-drop'); void el2.offsetWidth; el2.classList.add('anim-drop'); setTimeout(() => el2.classList.remove('anim-drop'), 460); }
+    }
+  } else if (d.source === 'board') {
+    quitarPieza(d.ir);
+  }
+}
+
+$('#bandejaRapida')?.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.br-item'); if (!b || e.button > 0) return;
+  pendTab = {source: 'tray', kind: b.dataset.addKind, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY};
+});
+$('#bandejaRapida')?.addEventListener('keydown', e => {
+  const b = e.target.closest('.br-item');
+  if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); agregarDesdeBandeja(b.dataset.addKind, null); }
+});
+$('#lienzo').addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  const sol = e.target.closest('[data-sol-drag]');
+  if (sol) {
+    e.stopPropagation();
+    solArr = true;
+    sol.classList.add('dragging');
+    try { sol.setPointerCapture(e.pointerId); } catch (_) {}
+    return;
+  }
+  const f = e.target.closest('.fg[data-ir]');
+  if (f) {
+    e.stopPropagation();
+    pendTab = {source: 'board', ir: f.dataset.ir, el: f, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY};
+  }
+});
+window.addEventListener('pointermove', e => {
+  if (solArr) {
+    const L = $('#lienzo'), r = L.getBoundingClientRect();
+    aplicarSolTablero(L, ((e.clientX - r.left) / r.width) * 100);
+    return;
+  }
+  if (arrastreTab && e.pointerId === arrastreTab.pointerId) {
+    arrastreTab.x = e.clientX; arrastreTab.y = e.clientY;
+    arrastreTab.hot = slotMasCercano(e.clientX, e.clientY);
+    marcarSlotHot(arrastreTab.hot?.id || null);
+    return;
+  }
+  if (pendTab && e.pointerId === pendTab.pointerId) {
+    if (Math.hypot(e.clientX - pendTab.startX, e.clientY - pendTab.startY) >= 8) {
+      const p = pendTab; pendTab = null;
+      iniciarArrastreTab(e, p);
+    }
+  }
+});
+window.addEventListener('pointerup', e => {
+  if (solArr) {
+    solArr = false;
+    $('#lienzo').querySelector('[data-sol-drag]')?.classList.remove('dragging');
+    recienArrastro = true; setTimeout(() => { recienArrastro = false; }, 120);
+    if (!F.luz) { cambio(() => { F.luz = 'integrada'; }); aviso('Luz integrada al ambiente'); }
+    return;
+  }
+  if (arrastreTab && e.pointerId === arrastreTab.pointerId) { terminarArrastreTab(false); return; }
+  if (pendTab && e.pointerId === pendTab.pointerId) {
+    const p = pendTab; pendTab = null;
+    if (p.source === 'tray') agregarDesdeBandeja(p.kind, null);
+  }
+});
+window.addEventListener('pointercancel', e => {
+  if (solArr) { solArr = false; $('#lienzo').querySelector('[data-sol-drag]')?.classList.remove('dragging'); }
+  if (arrastreTab && e.pointerId === arrastreTab.pointerId) terminarArrastreTab(true);
+  if (pendTab && e.pointerId === pendTab.pointerId) pendTab = null;
+});
+
 function tocarLienzo(e) {
+  if (recienArrastro) return;
+  if (e.target.closest('[data-sol-drag]')) return;
+  if (e.target.closest('[data-cam-ciclo]')) { e.stopPropagation(); ciclarCamaraTab(); return; }
+  if (e.target.closest('[data-sky-tap]')) {
+    e.stopPropagation();
+    if (S.fam === 'spot') return;
+    const i = CIELOS_CICLO.indexOf(S.cielo || 'dia');
+    const sig = CIELOS_CICLO[(i + 1) % CIELOS_CICLO.length];
+    cambio(() => { S.cielo = sig; });
+    aviso(`Cielo: ${CIELO_T[sig]}`);
+    return;
+  }
+  const hud = e.target.closest('[data-hud]');
+  if (hud) {
+    e.stopPropagation();
+    if (hud.dataset.hud === 'color') { detAbierto = 'color'; pintarAfinar(); $('#afinar')?.scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+    const b = document.querySelector(`.ficha[data-k="${hud.dataset.hud}"]`);
+    if (b) abrirPop(b);
+    return;
+  }
   const h = e.target.closest('[data-herr]');
-  if (h) { e.stopPropagation(); const ir = selPz; if (h.dataset.herr === 'quitar') quitarPieza(ir); else { selPz = null; marcarSel(); irA(ir); } return; }
+  if (h) {
+    e.stopPropagation();
+    const ir = selPz, act = h.dataset.herr;
+    if (act === 'quitar') return quitarPieza(ir);
+    if (act === 'editar') { selPz = null; marcarSel(); irA(ir); return; }
+    if (act === 'vcolor') return cambio(() => { const i = M.VCOL.indexOf(F.vcolor); F.vcolor = M.VCOL[(i + 1) % M.VCOL.length]; });
+    if (act === 'vtipo') return cambio(() => { const i = M.VTIPO.indexOf(F.vtipo); F.vtipo = M.VTIPO[(i + 1) % M.VTIPO.length]; });
+    if (act === 'pemo' && ir?.[0] === 'p') return cambio(() => { const p = S.people[+ir.slice(1)]; if (p) p.emo = p.emo === h.dataset.v ? 'según la escena' : h.dataset.v; });
+    if (act === 'pen' && ir?.[0] === 'p') return cambio(() => { const p = S.people[+ir.slice(1)]; if (p) p.en = p.en === 'v' ? 'fuera' : 'v'; });
+    if (act === 'mtipo' && ir?.[0] === 'm') return cambio(() => { const m = S.pets[+ir.slice(1)]; if (m) m.tipo = M.PTIPO[(M.PTIPO.indexOf(m.tipo) + 1) % M.PTIPO.length]; });
+    if (act === 'mtam' && ir?.[0] === 'm') return cambio(() => { const m = S.pets[+ir.slice(1)]; if (m) m.tam = M.PTAM[(M.PTAM.indexOf(m.tam) + 1) % M.PTAM.length]; });
+    return;
+  }
   const f = e.target.closest('.fg[data-ir]');
   if (f) { saltar(f); selPz = selPz === f.dataset.ir ? null : f.dataset.ir; marcarSel(); return; }
   if (selPz) { selPz = null; marcarSel(); return; }
   const z = e.target.closest('.zona-txt');
   const k = z ? 'texto' : (S.fam === 'spot' ? 'fam' : 'fondo');
-  saltar($('#lienzo'));
   const b = document.querySelector(`.ficha[data-k="${k}"]`);
   if (b) { b.scrollIntoView({block: 'nearest'}); abrirPop(b); }
 }
 document.addEventListener('keydown', e => {
+  if (e.target.closest?.('[data-sol-drag]')) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); aplicarSolTablero($('#lienzo'), solXPct - 8); if (!F.luz) cambio(() => { F.luz = 'integrada'; }); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); aplicarSolTablero($('#lienzo'), solXPct + 8); if (!F.luz) cambio(() => { F.luz = 'integrada'; }); }
+    return;
+  }
   if (!selPz || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const ord = ['en la mitad izquierda', 'en el centro', 'en la mitad derecha'];
+    const i = Math.max(0, ord.indexOf(F.libre));
+    const ni = e.key === 'ArrowLeft' ? Math.max(0, i - 1) : Math.min(2, i + 1);
+    if (ni !== i) cambio(() => { F.libre = ord[ni]; });
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitarPieza(selPz); }
   if (e.key === 'Escape') { selPz = null; marcarSel(); }
 });

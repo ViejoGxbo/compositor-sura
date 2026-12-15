@@ -38,7 +38,10 @@ function escena() {
   const M = window.Motor, S = M.S, F = M.F;
   const crea = /^c_/.test(F.crea || '') ? F.crea : /^c_/.test(F.toma || '') ? F.toma : '';
   const dist = /^c_/.test(F.toma || '') ? '' : (F.toma || '');
-  const texto = sin([S.prod, F.acc, F.esc, S.pz && S.pz.v ? F.vtipo : '', S.fondo, (S.pets || []).map(p => p.tipo).join(' ')].join(' '));
+  // el producto no empuja un vehículo que no está en la escena (Moto con camioneta, Seguro de carro sin vehículo)
+  const vtR = S.pz && S.pz.v ? sin(F.vtipo || '') : '', motoR = /moto|scooter/.test(vtR);
+  const prodR = (/^(Moto|Seguro de carro|Paseo en carretera|Asistencia)$/.test(S.prod) && !vtR) || (S.prod === 'Moto' && vtR && !motoR) || (/^(Seguro de carro|Paseo en carretera)$/.test(S.prod) && motoR) ? '' : S.prod;
+  const texto = sin([prodR, F.acc, F.esc, S.pz && S.pz.v ? F.vtipo : '', S.fondo, (S.pets || []).map(p => p.tipo).join(' ')].join(' '));
   return {S, F, fam: S.fam, fondo: S.fam === 'spot' ? '' : S.fondo, cielo: S.fam === 'spot' ? '' : S.cielo,
     dist: S.fam === 'spot' ? '' : DIST[dist] || '', crea: S.fam === 'spot' ? '' : crea, texto,
     palabras: texto.split(/[^a-zñ]+/).filter(p => p.length > 3 && !VACIAS.has(p)),
@@ -58,10 +61,14 @@ function puntuar(e) {
     if (e.veh) {
       const v = /moto/.test(e.veh) ? 'moto' : /bici/.test(e.veh) ? 'bici' : 'carro';
       if (nom.includes(v)) { tema += 3; por.push(`con ${v}`); }
+      if (v === 'moto' && /carro|camioneta|camping|varado|cantando|cabina|parabrisas/.test(nom) && !/moto/.test(nom)) { tema -= 10; comp -= 4; }
+      if (v === 'carro' && /moto/.test(nom)) { tema -= 10; comp -= 4; }
     } else if (/carro|moto/.test(g.w) && !cats.includes('Movilidad')) tema -= 2;
     if (e.pets && /perro|gato|mascota/.test(nom)) { tema += 3; por.push('con mascota'); }
     if (e.n >= 3 && /grupo|familia/.test(nom)) { tema += 1; por.push('en grupo'); }
     if (!e.gente && g.t === 's') tema -= 1;
+    // escena con personas y sin vehículo: nada de carros ni motos en las referencias (ChatGPT los copia)
+    if (e.gente && !e.veh && (/carro|moto|auto|vehicul|camping|varado|cantando|footer.?carro|grua|taxi|camion|carga|gasolin|parqueadero|peaje/.test(nom) || /^(cabina|parabrisas|frente)$/.test(g.l))) { tema -= 20; comp -= 20; }
     // composición: tipo de pieza, lugar, cielo, distancia y toma creativa
     if (e.fam === 'spot') { comp += g.t === 's' ? 4 : g.t === 'o' ? (e.gente ? 1 : 4) : -3; if (g.t !== 'b' && g.t !== 'v') por.push('suelta, sin fondo'); }
     else if (e.fam === 'vineta') { comp += g.t === 'v' ? 4 : g.t === 'b' ? 2 : -2; if (g.t === 'v') por.push('viñeta'); }
@@ -72,6 +79,7 @@ function puntuar(e) {
     }
     if (e.cielo && g.c && g.c === e.cielo) { comp += e.cielo === 'noche' || e.cielo === 'atardecer' ? 4 : 1; if (e.cielo !== 'dia') por.push(CIELO[g.c]); }
     if (e.dist && g.d) { if (g.d === e.dist) { comp += 3; por.push(DIST_T[g.d]); } else if (e.dist === 'c' && g.d === 'g' || e.dist === 'g' && g.d === 'c') comp -= 1; }
+    if (e.crea === 'c_contra' && g.l === 'contrapicado') { comp += 6; por.push('desde abajo'); }
     if (e.crea === 'c_contraluz' && g.c === 'atardecer') { comp += 3; por.push('luz de atardecer'); }
     if (e.crea === 'c_retrovisor' && g.l === 'cabina') { comp += 3; por.push('dentro del carro'); }
     if (e.crea === 'c_mascota' && /perro|gato/.test(nom)) comp += 2;
@@ -100,8 +108,8 @@ function cieloGrano() {
 }
 const ROL = {tema: 'Tema', comp: 'Composición'};
 const ICO_BAJAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
-const figura = (rol, src, alt, por, nombre) => `
-      <figure class="rb-fig">
+const figura = (rol, src, alt, por, nombre, cls = '') => `
+      <figure class="rb-fig${cls ? ' ' + cls : ''}">
         <img src="${src}" alt="${alt}" draggable="true" loading="lazy">
         <figcaption><b>${rol}</b>${por ? `<span>${por}</span>` : ''}</figcaption>
         <a class="rb-bajar" href="${src}" download="${nombre}" aria-label="Descargar referencia de ${rol.toLowerCase()}" title="Descargar">${ICO_BAJAR}</a>
@@ -113,11 +121,16 @@ function tarjeta() {
   const figs = refs.map(x => { const r = x.r, por = [...new Set(x.por)].slice(0, 3).join(', ');
     return figura(ROL[x.rol], `kit/refs/${r.id}.png`, `${r.cat}: ${r.nombre}`, por, `SURA referencia - ${r.cat} - ${r.nombre}.png`); });
   if (c) figs.push(figura('Grano', `kit/refs/grano-${c}.png`, 'Muestra de grano del banco: cielo y fondo con punteado, personas limpias', 'recorte a tamaño real', `SURA muestra de grano - ${c}.png`));
+  const ru = typeof window.refUsuario === 'function' ? window.refUsuario() : null;
+  const conRef = !!(ru && ru.usar && ru.url);
+  if (conRef) figs.unshift(figura('Tu referencia', ru.url, 'Tu imagen de referencia', 'primero en ChatGPT', 'SURA-mi-referencia.jpg', 'es-ref-usr'));
+  const tit = conRef ? 'Adjunta tu imagen y estas del banco, en el mismo mensaje' : (figs.length === 3 ? 'Adjunta estas 3 imágenes en el mismo mensaje' : 'Adjunta estas imágenes en el mismo mensaje');
+  const nota = conRef ? 'Primero tu imagen, luego las del banco. Así ChatGPT sabe cuál es la guía de composición y cuál la de estilo.' : 'Arrástralas al chat o descárgalas. Con ellas ChatGPT copia el trazo, la paleta y el grano del banco.';
   return `<section class="e-paso refs-banco">
-      <div class="rb-cab"><h4>Adjunta ${figs.length === 3 ? 'estas 3 imágenes' : 'estas imágenes'} en el mismo mensaje</h4>
+      <div class="rb-cab"><h4>${tit}</h4>
       ${pags > 1 ? `<button type="button" class="rb-otras" data-rb-otras>Otras opciones <span>${pagina + 1}/${pags}</span></button>` : ''}</div>
       <div class="rb-fila n${figs.length}">${figs.join('')}</div>
-      <p class="e-nota">Arrástralas al chat o descárgalas. Con ellas ChatGPT copia el trazo, la paleta y el grano del banco.</p>
+      <p class="e-nota">${nota}</p>
     </section>`;
 }
 window.refsBanco = caja => {

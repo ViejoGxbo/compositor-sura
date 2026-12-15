@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tablero jugable — Compositor SURA (Prototipo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
+  <link rel="stylesheet" href="tablero.css">
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-brand">
+      <span class="sura-mark" aria-hidden="true">S</span>
+      <div>
+        <h1>Tablero jugable SURA</h1>
+        <p>Arrastra siluetas, tócalas para darles vida y mira cómo se escribe tu escena</p>
+      </div>
+    </div>
+    <div class="proto-actions">
+      <span class="sello-lista" id="selloLista" aria-live="polite" hidden>
+        <i class="ph-duotone ph-sparkle" aria-hidden="true"></i>
+        <span>¡Escena lista!</span>
+      </span>
+      <button type="button" class="btn-copiar" id="btnCopiar" disabled>
+        <i class="ph-duotone ph-copy" aria-hidden="true"></i>
+        <span>Copiar prompt</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="proto-main">
+    <!-- Frase viva que se escribe sola -->
+    <section class="frase-box" aria-label="Descripción viva de la escena">
+      <p class="frase-viva" id="fraseViva" aria-live="polite" aria-atomic="false"></p>
+      <p class="kb-hint" id="kbStatus" aria-live="polite"></p>
+    </section>
+
+    <!-- Tablero interactivo -->
+    <section class="board-wrap" aria-label="Tablero interactivo de composición">
+      <div class="board cielo-dia cam-normal" id="board" role="application" aria-roledescription="tablero interactivo">
+        <!-- Escena con cámara animable -->
+        <div class="stage-world" id="stageWorld">
+          <!-- Cielo tocable (día / atardecer / noche) -->
+          <button type="button" class="sky-layer" id="skyBtn" aria-label="Cambiar cielo: ahora de día. Toca para cambiar a atardecer o noche.">
+            <svg class="sky-stars" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="84" cy="44" r="2.6"/><circle cx="162" cy="26" r="1.8"/><circle cx="248" cy="62" r="2.2"/>
+              <circle cx="336" cy="34" r="1.6"/><circle cx="422" cy="54" r="2.5"/><circle cx="518" cy="28" r="2"/>
+              <circle cx="604" cy="58" r="1.7"/><circle cx="696" cy="36" r="2.4"/><circle cx="752" cy="72" r="1.8"/>
+            </svg>
+          </button>
+
+          <!-- Sol / Luna arrastrable -->
+          <button type="button" class="astro" id="astro" aria-label="Arrastra el sol o la luna por el cielo para mover las sombras" title="Arrastra para mover las sombras">
+            <span class="astro-disc" aria-hidden="true"></span>
+            <span class="astro-cut" aria-hidden="true"></span>
+          </button>
+
+          <!-- Fondo editorial plano SURA: colinas, arquitectura de barrio, arbustos, faroles, acera y calle -->
+          <svg class="backdrop-svg" id="backdropSvg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <!-- Nubes orgánicas planas (visibles de día / atardecer) -->
+            <g class="sc-nubes">
+              <path d="M88 86 H182 A14 14 0 0 0 182 58 H172 A22 22 0 0 0 130 52 A16 16 0 0 0 98 62 H88 A12 12 0 0 0 88 86 Z"/>
+              <path d="M622 92 H734 A13 13 0 0 0 734 66 H720 A24 24 0 0 0 676 58 A17 17 0 0 0 638 68 H622 A12 12 0 0 0 622 92 Z"/>
+            </g>
+            <!-- Silueta lejana suave (colinas + edificios estilizados) -->
+            <g class="sc-edif-lejos">
+              <path d="M0 248 Q160 198 340 238 T720 220 T1000 244 V328 H0 Z"/>
+              <rect x="44" y="168" width="66" height="160" rx="8"/>
+              <rect x="218" y="148" width="76" height="180" rx="8"/>
+              <rect x="424" y="136" width="88" height="192" rx="10"/>
+              <rect x="650" y="156" width="78" height="172" rx="8"/>
+              <rect x="854" y="146" width="84" height="182" rx="10"/>
+            </g>
+            <!-- Arquitectura de barrio SURA con techos variados, balcones y arcos -->
+            <g class="sc-edif">
+              <path d="M-8 326 V214 L48 176 L104 214 V326 Z"/>
+              <path d="M114 326 V196 Q114 186 124 186 H202 Q212 186 212 196 V326 Z"/>
+              <rect x="108" y="182" width="110" height="8" rx="4"/>
+              <path d="M226 326 V222 L274 190 L322 222 V326 Z"/>
+              <path d="M336 326 V182 Q336 172 346 172 H436 Q446 172 446 182 V326 Z"/>
+              <rect x="330" y="168" width="122" height="8" rx="4"/>
+              <path d="M460 326 V218 Q460 208 470 208 H544 Q554 208 554 218 V326 Z"/>
+              <path d="M568 326 V204 L622 168 L676 204 V326 Z"/>
+              <path d="M690 326 V188 Q690 178 700 178 H786 Q796 178 796 188 V326 Z"/>
+              <rect x="684" y="174" width="118" height="8" rx="4"/>
+              <path d="M810 326 V214 L860 184 L910 214 V326 Z"/>
+              <path d="M920 326 V194 Q920 184 930 184 H1008 V326 Z"/>
+            </g>
+            <!-- Ventanas arqueadas y modernas que se encienden una por una de noche -->
+            <g class="sc-ventanas" id="scVentanas">
+              <path d="M24 244 V224 A9 9 0 0 1 42 224 V244 Z" style="--wd:0ms"/>
+              <path d="M58 244 V224 A9 9 0 0 1 76 224 V244 Z" style="--wd:65ms"/>
+              <rect x="132" y="206" width="22" height="26" rx="5" style="--wd:130ms"/>
+              <rect x="172" y="206" width="22" height="26" rx="5" style="--wd:195ms"/>
+              <rect x="132" y="248" width="22" height="26" rx="5" style="--wd:260ms"/>
+              <path d="M262 256 V232 A12 12 0 0 1 286 232 V256 Z" style="--wd:325ms"/>
+              <rect x="356" y="196" width="22" height="26" rx="5" style="--wd:390ms"/>
+              <rect x="402" y="196" width="22" height="26" rx="5" style="--wd:455ms"/>
+              <rect x="356" y="238" width="22" height="26" rx="5" style="--wd:520ms"/>
+              <rect x="402" y="238" width="22" height="26" rx="5" style="--wd:585ms"/>
+              <path d="M494 258 V232 A13 13 0 0 1 520 232 V258 Z" style="--wd:650ms"/>
+              <path d="M594 240 V218 A10 10 0 0 1 614 218 V240 Z" style="--wd:715ms"/>
+              <path d="M630 240 V218 A10 10 0 0 1 650 218 V240 Z" style="--wd:780ms"/>
+              <rect x="710" y="202" width="22" height="26" rx="5" style="--wd:845ms"/>
+              <rect x="752" y="202" width="22" height="26" rx="5" style="--wd:910ms"/>
+              <rect x="710" y="244" width="22" height="26" rx="5" style="--wd:975ms"/>
+              <path d="M848 250 V228 A12 12 0 0 1 872 228 V250 Z" style="--wd:1040ms"/>
+              <rect x="944" y="208" width="24" height="26" rx="5" style="--wd:1105ms"/>
+            </g>
+            <!-- Arbustos botánicos planos junto a las fachadas -->
+            <g class="sc-arbustos">
+              <circle cx="106" cy="316" r="18"/><circle cx="122" cy="322" r="13"/>
+              <circle cx="328" cy="316" r="20"/><circle cx="348" cy="322" r="14"/>
+              <circle cx="562" cy="316" r="19"/><circle cx="580" cy="322" r="13"/>
+              <circle cx="804" cy="314" r="21"/><circle cx="824" cy="322" r="14"/>
+            </g>
+            <!-- Faroles urbanos planos (se encienden de noche) -->
+            <g class="sc-faroles">
+              <path d="M180 326 V264 Q180 254 192 254 H198" fill="none" stroke-width="4" stroke-linecap="round"/>
+              <circle class="sc-farol-luz" cx="199" cy="256" r="6" style="--wd:360ms"/>
+              <path d="M518 326 V264 Q518 254 530 254 H536" fill="none" stroke-width="4" stroke-linecap="round"/>
+              <circle class="sc-farol-luz" cx="537" cy="256" r="6" style="--wd:620ms"/>
+              <path d="M852 326 V264 Q852 254 840 254 H834" fill="none" stroke-width="4" stroke-linecap="round"/>
+              <circle class="sc-farol-luz" cx="833" cy="256" r="6" style="--wd:900ms"/>
+            </g>
+            <!-- Acera plana -->
+            <rect class="sc-acera" x="0" y="322" width="1000" height="58"/>
+            <line class="sc-bordillo" x1="0" y1="380" x2="1000" y2="380" stroke-width="4"/>
+            <!-- Calle plana + línea de piso clara -->
+            <rect class="sc-calle" x="0" y="380" width="1000" height="120"/>
+            <line class="sc-linea-calle" x1="0" y1="442" x2="1000" y2="442" stroke-width="5" stroke-dasharray="36 28" stroke-linecap="round"/>
+          </svg>
+
+          <!-- 6 casillas de caída (3 columnas × 2 planos: fondo 70% y primer plano 100%) -->
+          <div class="slots-layer" id="slotsLayer" aria-hidden="true">
+            <div class="slot" data-slot="bg-izq"><span>Fondo · Izq</span></div>
+            <div class="slot" data-slot="bg-cen"><span>Fondo · Centro</span></div>
+            <div class="slot" data-slot="bg-der"><span>Fondo · Der</span></div>
+            <div class="slot" data-slot="fg-izq"><span>Frente · Izq</span></div>
+            <div class="slot" data-slot="fg-cen"><span>Frente · Centro</span></div>
+            <div class="slot" data-slot="fg-der"><span>Frente · Der</span></div>
+          </div>
+
+          <!-- Capa de piezas vivas y efectos "puf" -->
+          <div class="pieces-layer" id="piecesLayer"></div>
+          <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+        </div>
+
+        <!-- Controles de esquina del tablero (Cámara y Dado Sorpréndeme) -->
+        <div class="board-tools">
+          <button type="button" class="tool-btn" id="btnCamara" aria-label="Cambiar cámara: Normal">
+            <i class="ph-duotone ph-camera" aria-hidden="true"></i>
+            <span id="camLabel">Normal</span>
+          </button>
+          <button type="button" class="tool-btn tool-dado" id="btnDado" aria-label="Sorpréndeme: reacomoda la escena al azar">
+            <i class="ph-duotone ph-dice-five" id="dadoIco" aria-hidden="true"></i>
+            <span>Sorpréndeme</span>
+          </button>
+        </div>
+
+        <!-- Indicador sutil de estado de cielo -->
+        <span class="sky-pill" id="skyPill" aria-hidden="true">
+          <i class="ph-duotone ph-sun" id="skyPillIco"></i>
+          <span id="skyPillTxt">De día</span>
+        </span>
+
+        <!-- Globito flotante de acciones al tocar una pieza -->
+        <div class="bubble" id="bubble" role="dialog" aria-label="Acciones de la pieza" hidden></div>
+      </div>
+    </section>
+
+    <!-- Bandeja inferior de piezas arrastrables -->
+    <section class="tray-wrap" aria-label="Bandeja de piezas">
+      <div class="tray" id="tray" role="list"></div>
+    </section>
+  </main>
+
+  <!-- Capa flotante para el arrastre con péndulo -->
+  <div class="drag-layer" id="dragLayer" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="tablero.js"></script>
+</body>
+</html>
