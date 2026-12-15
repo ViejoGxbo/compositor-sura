@@ -264,10 +264,11 @@ function aplicarProducto(nombre) {
 /* ---------- la frase ---------- */
 const ficha = (k, txt, cls = '') => `<span role="button" tabindex="0" class="ficha ${cls}" data-k="${k}" aria-haspopup="dialog" aria-expanded="false">${esc(txt)}</span>`;
 const fraseAntes = {};
+const cieloTxt = () => F.sol && /^(dia|atardecer)$/.test(S.cielo) ? `${CIELO_T[S.cielo]}, ${SOL_NIVEL[solPos().nivel].frase}` : CIELO_T[S.cielo];
 function pintarFrase() {
   const choque = M.choqueTexto(), gente = !!M.avisoGente();
   let h = `Quiero ${ficha('fam', FAM_T[S.fam])} donde ${F.acc.trim() ? ficha('acc', F.acc.trim()) : ficha('acc', 'escribe qué pasa', 'vacia')}. `;
-  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', CIELO_T[S.cielo])}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
+  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', cieloTxt())}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
   h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
   if (S.fam !== 'spot') h += `La toma es ${ficha('toma', tomaTxt())}. `;
   h += `La luz es ${ficha('luz', LUZ[F.luz || ''][0])}. `;
@@ -513,7 +514,6 @@ function escenarioSvg(id) {
 }
 
 /* Esqueleto persistente del tablero jugable: cielo tocable, sol arrastrable, 6 casillas y fichas Phosphor */
-let solXPct = 76;
 const CIELOS_CICLO = ['dia', 'atardecer', 'noche', 'blanco'];
 const SLOTS_TAB = [
   {id: 'bg-izq', row: 0, col: 0, x: 22, y: 66, libre: 'en la mitad izquierda', toma: 'gpg', txt: 'Fondo · Izq'},
@@ -524,26 +524,57 @@ const SLOTS_TAB = [
   {id: 'fg-der', row: 1, col: 2, x: 78, y: 88, libre: 'en la mitad derecha',   toma: '',    txt: 'Frente · Der'}
 ];
 
-function aplicarSolTablero(L, xPct) {
-  solXPct = Math.max(12, Math.min(88, xPct));
-  const norm = (solXPct - 50) / 38;
-  const yPct = 20 + norm * norm * 14;
-  L.style.setProperty('--sol-x', solXPct.toFixed(1) + '%');
-  L.style.setProperty('--sol-y', yPct.toFixed(1) + '%');
-  L.style.setProperty('--sh-dx', (-norm * 22).toFixed(1) + 'px');
-  L.style.setProperty('--sh-skew', (norm * 32).toFixed(1) + 'deg');
-  L.style.setProperty('--sh-sx', (1 + Math.abs(norm) * .35).toFixed(2));
+// colores del tablero según la altura del sol (y en %): de arriba, más claro; abajo, ocaso
+const SOL_TONOS = [
+  [22, {c1: '#CFE4FF', c2: '#EBF3FF', c3: '#F8FAFF', far: '#BBD3F6', mid: '#92B6EC', near: '#5E87D4', ground: '#E5EEFA', road: '#C6D6EE', sun: '#FFE58F'}],
+  [34, {c1: '#BCD8FF', c2: '#FBEFD2', c3: '#FFE9B8', far: '#C4CBEA', mid: '#9AA6DE', near: '#6B7CC4', ground: '#F1E9DE', road: '#D2CBD8', sun: '#FFD65C'}],
+  [45, {c1: '#F5896B', c2: '#FDBB84', c3: '#FFE8BA', far: '#D98E86', mid: '#A3657A', near: '#6B4466', ground: '#EAC8B7', road: '#BC9395', sun: '#FF7F5C'}],
+  [58, {c1: '#D9535A', c2: '#F58A5A', c3: '#FFCB80', far: '#A8637E', mid: '#6F4470', near: '#43305F', ground: '#C0949C', road: '#86657F', sun: '#FF5A4F'}]
+];
+const mezclaHex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+function tonosSol(y) {
+  const n = SOL_TONOS.length;
+  if (y <= SOL_TONOS[0][0]) return SOL_TONOS[0][1];
+  for (let i = 1; i < n; i++) if (y <= SOL_TONOS[i][0]) {
+    const [y0, a] = SOL_TONOS[i - 1], [y1, b] = SOL_TONOS[i], k = (y - y0) / (y1 - y0);
+    return Object.fromEntries(Object.keys(a).map(c => [c, mezclaHex(a[c], b[c], k)]));
+  }
+  return SOL_TONOS[n - 1][1];
+}
+function aplicarSolTablero(L, pos) {
+  const norm = (pos.x - 50) / 46, baja = (pos.y - SOL_LIM.y0) / (SOL_LIM.y1 - SOL_LIM.y0);
+  const vivo = pos.fijo && S.fam !== 'spot' && /^(dia|atardecer)$/.test(S.cielo || 'dia');
+  L.style.setProperty('--sol-x', pos.x.toFixed(2) + '%');
+  L.style.setProperty('--sol-y', pos.y.toFixed(2) + '%');
+  L.style.setProperty('--sh-dx', (-norm * (10 + baja * 26)).toFixed(1) + 'px');
+  L.style.setProperty('--sh-skew', (norm * (16 + baja * 30)).toFixed(1) + 'deg');
+  L.style.setProperty('--sh-sx', (1 + Math.abs(norm) * .2 + (pos.fijo ? baja * .4 : 0)).toFixed(2));
+  L.classList.toggle('sol-vivo', vivo);
+  const t = vivo ? tonosSol(pos.y) : null;
+  ['c1', 'c2', 'c3', 'sun'].forEach(c => t ? L.style.setProperty('--sol-' + c, t[c]) : L.style.removeProperty('--sol-' + c));
+  ['far', 'mid', 'near', 'ground', 'road'].forEach(c => t ? L.style.setProperty('--st-' + c, t[c]) : L.style.removeProperty('--st-' + c));
+  const b = L.querySelector('.luz-foco');
+  if (b) b.dataset.nivel = S.cielo === 'noche' ? 'Luna' : S.cielo === 'blanco' ? 'Luz' : SOL_NIVEL[pos.nivel].n;
+}
+// deja el sol donde se soltó y pone el cielo que le toca a esa altura
+function dejarSol(x, y) {
+  x = Math.max(SOL_LIM.x0, Math.min(SOL_LIM.x1, x)); y = Math.max(SOL_LIM.y0, Math.min(SOL_LIM.y1, y));
+  cambio(() => {
+    F.sol = {x: +x.toFixed(1), y: +y.toFixed(1)};
+    if (/^(dia|atardecer)$/.test(S.cielo || 'dia')) S.cielo = y >= SOL_BAJO ? 'atardecer' : 'dia';
+    if (!F.luz) F.luz = 'integrada';
+  });
+  aviso(S.cielo === 'noche' ? 'Luna en su lugar' : S.cielo === 'blanco' ? 'Dirección de la luz cambiada' : 'Luz: ' + SOL_NIVEL[solPos().nivel].n.toLowerCase());
 }
 
 function asegurarLienzo(L) {
   if (L._dom) return L._dom;
   L.innerHTML = `<div class="escena t-normal">
-      <div class="lienzo-cielo" aria-hidden="true"><i class="c-dia"></i><i class="c-atardecer"></i><i class="c-noche"></i><i class="c-blanco"></i></div>
+      <div class="lienzo-cielo" aria-hidden="true"><i class="c-dia"></i><i class="c-atardecer"></i><i class="c-noche"></i><i class="c-blanco"></i><i class="c-sol"></i></div>
       <div class="lienzo-stage"></div>
       <button type="button" class="cielo-tap" data-sky-tap aria-label="Toca el cielo para cambiar entre día, atardecer, noche y fundido a blanco" title="Toca para cambiar el cielo"></button>
       <div class="spot-piso" aria-hidden="true"></div>
       <div class="regla-tercios" aria-hidden="true"></div>
-      <button type="button" class="luz-foco" data-sol-drag aria-label="Arrastra el sol o la luna para mover la luz y las sombras" title="Arrastra para girar las sombras"></button>
       <div class="slots-capa" aria-hidden="true">${SLOTS_TAB.map(s => `<div class="slot-tab${s.row === 0 ? ' is-back' : ''}" data-slot="${s.id}"><span>${s.txt}</span></div>`).join('')}</div>
       <div class="ef-atras" aria-hidden="true"></div>
       <div class="accion"><div class="suj-fila"></div><span class="suj-sombra" aria-hidden="true"></span></div>
@@ -552,7 +583,8 @@ function asegurarLienzo(L) {
     </div>
     <img class="ref-calco" alt="" aria-hidden="true" hidden>
     <div class="zona-txt" hidden></div>
-    <div class="lienzo-hud"><div class="hud-izq"></div><div class="hud-der"></div></div>`;
+    <div class="lienzo-hud"><div class="hud-izq"></div><div class="hud-der"></div></div>
+    <button type="button" class="luz-foco" data-sol-drag aria-label="Sol: arrástralo o muévelo con las flechas. Más abajo, más atardecer" title="Arrastra: más abajo, más atardecer"></button>`;
   L._dom = {
     escena: L.querySelector('.escena'),
     stage: L.querySelector('.lienzo-stage'),
@@ -568,7 +600,6 @@ function asegurarLienzo(L) {
     hudDer: L.querySelector('.hud-der'),
     fondoSig: '', efSig: '', hudSig: '', luzIco: '', listo: false
   };
-  aplicarSolTablero(L, solXPct);
   return L._dom;
 }
 
@@ -669,6 +700,7 @@ function pintarLienzo() {
   const famCls = S.fam === 'spot' ? 'es-spot' : (S.fam === 'vineta' ? 'es-vineta ' : '') + 'cielo-' + cielo;
   const keepShow = L.classList.contains('show-slots') ? ' show-slots' : '';
   L.className = 'lienzo ' + famCls + keepShow;
+  aplicarSolTablero(L, solPos());
   L.style.aspectRatio = `${w}/${h}`;
   L.style.maxWidth = h > w ? `calc(46vh * ${w / h})` : '';
 
@@ -775,7 +807,7 @@ function pintarLienzo() {
 
   // Sol / Luna arrastrable: siempre disponible en escenas con cielo
   const verSol = S.fam !== 'spot';
-  D.luz.className = `luz-foco${verSol ? ' ver' : ''}${F.luz ? ' activa' : ''}${F.luz === 'marcada' ? ' fuerte' : ''}`;
+  D.luz.className = `luz-foco${F.sol ? ' fija' : ''}${verSol ? ' ver' : ''}${F.luz ? ' activa' : ''}${F.luz === 'marcada' ? ' fuerte' : ''}`;
   const icoLuz = cielo === 'noche' ? 'moon' : 'sun';
   if (D.luzIco !== icoLuz) { D.luz.innerHTML = ph(icoLuz); D.luzIco = icoLuz; }
 
@@ -790,11 +822,12 @@ function pintarLienzo() {
   // HUD interactivo superior (Lugar · Cielo · Luz + Cámara rápida · Formato)
   const luzCorta = F.luz === 'integrada' ? 'Luz integrada' : F.luz === 'marcada' ? 'Luz marcada' : '';
   const camNom = cr === 'c_contra' ? 'Abajo' : cr === 'c_picado' ? 'Arriba' : tm === 'pm' ? 'Cerca' : tm === 'gpg' ? 'Lejos' : (tm || cr) ? cap(tomaTxt()).slice(0, 12) : 'Cámara';
-  const hudSig = [S.fam, S.fondo, cielo, tm, cr, luzCorta, F.fmt].join('|');
+  const cieloHud = F.sol && /^(dia|atardecer)$/.test(cielo) ? SOL_NIVEL[solPos().nivel].n : cap(CIELO_T[cielo]);
+  const hudSig = [S.fam, S.fondo, cieloHud, tm, cr, luzCorta, F.fmt].join('|');
   if (D.hudSig !== hudSig) {
     D.hudIzq.innerHTML = [
       `<button type="button" class="hud-chip" data-hud="${S.fam === 'spot' ? 'fam' : 'fondo'}">${ph(S.fam === 'spot' ? 'selection-background' : (FONDO_ICO[S.fondo] || 'map-pin'))}<span>${esc(S.fam === 'spot' ? 'Fondo blanco' : fo.n)}</span></button>`,
-      S.fam !== 'spot' ? `<button type="button" class="hud-chip" data-hud="cielo">${ICO_CIELO[cielo]}<span>${esc(cap(CIELO_T[cielo]))}</span></button>` : '',
+      S.fam !== 'spot' ? `<button type="button" class="hud-chip" data-hud="cielo">${ICO_CIELO[cielo]}<span>${esc(cieloHud)}</span></button>` : '',
       luzCorta ? `<button type="button" class="hud-chip" data-hud="luz">${ph('sun-dim')}<span>${esc(luzCorta)}</span></button>` : ''
     ].filter(Boolean).join('');
     D.hudDer.innerHTML = [
@@ -809,7 +842,7 @@ function pintarLienzo() {
   if (typeof marcarSel === 'function' && selPz) requestAnimationFrame(marcarSel);
   $('#pie').textContent = S.fam === 'spot'
     ? 'Arrastra fichas para moverlas o sacarlas, o tócalas para acciones rápidas.'
-    : 'Toca el cielo, arrastra el sol o mueve fichas entre las 6 casillas del tablero.';
+    : 'Deja el sol donde lo quieres: más abajo, más atardecer. Toca el cielo para cambiarlo o mueve fichas entre las 6 casillas.';
   pintarBarraLienzo();
 }
 function pintarBarraLienzo() {
@@ -1215,7 +1248,7 @@ function contenidoPop(k) {
         <div class="pie-pop"><button class="btn prim chico" data-listo>Listo</button></div>`;
     }
     case 'fondo': return `<div class="fondos"><button data-set-blanco aria-pressed="${S.fam === 'spot'}" title="Personas u objetos sobre blanco, sin piso, cielo ni escenario."><span class="ph ph-blanco">${ph('selection-slash')}</span><span>Fondo blanco</span></button>${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fam !== 'spot' && S.fondo === v}" title="${esc(f.d)}"><span class="ph ph-stage cielo-${esc(S.cielo || 'dia')}">${escenarioSvg(v, S.cielo || 'dia')}</span><span>${esc(f.n)}</span></button>`).join('')}</div>`;
-    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div>`;
+    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div><p class="nota">También puedes arrastrar el sol en el tablero: más abajo, más atardecer.</p>${F.sol ? `<div class="pie-pop"><button class="btn linea chico" data-sol-auto>Quitar posición del sol</button></div>` : ''}`;
     case 'gente': return `<h4>Personas</h4><div class="conta"><button data-n="-1" aria-label="Una persona menos">−</button><b>${S.pz.p ? S.n : 0}</b><button data-n="1" aria-label="Una persona más">+</button><span class="nota">Exactamente las que aparecen. Ni una más.</span></div>
       ${S.pz.p ? `<h4>Mascotas</h4><div class="chips">${M.PTIPO.map(t => `<button data-addpet="${t}">+ ${t}</button>`).join('')}${S.pets.length ? `<button data-quitarpets>Sin mascotas</button>` : ''}</div>` : ''}
       <p class="nota">Edad, piel, cabello y ropa de cada uno están en «Afinar detalles».</p>`;
@@ -1349,6 +1382,7 @@ pop.addEventListener('click', e => {
   if ('setBlanco' in d) return cambio(() => { if (S.fam !== 'spot') F.famAntes = S.fam; S.fam = 'spot'; });
   if (d.setFondo) return cambio(() => { if (S.fam === 'spot') S.fam = F.famAntes && F.famAntes !== 'spot' ? F.famAntes : 'banner'; const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); if (d.setFondo === 'frente' || d.setFondo === 'parabrisas') entrarFrente(); });
   if (d.setCielo) return cambio(() => { S.cielo = d.setCielo; });
+  if ('solAuto' in d) return cambio(() => { F.sol = null; });
   if (d.n) return cambio(() => { const n = (S.pz.p ? S.n : 0) + +d.n; if (n <= 0) { S.pz.p = false; S.n = 1; } else { S.pz.p = true; S.n = Math.min(8, n); } });
   if (d.addpet) return cambio(() => { const m = M.mascota(); m.tipo = d.addpet; S.pets.push(m); });
   if ('quitarpets' in d) return cambio(() => { S.pets = []; });
@@ -1416,6 +1450,7 @@ $('#afinar').addEventListener('click', e => {
   if ('setBlanco' in d) return cambio(() => { if (S.fam !== 'spot') F.famAntes = S.fam; S.fam = 'spot'; });
   if (d.setFondo) return cambio(() => { if (S.fam === 'spot') S.fam = F.famAntes && F.famAntes !== 'spot' ? F.famAntes : 'banner'; const ant = M.FONDOS[S.fondo].lugar; if (!F.esc.trim() || F.esc === ant || Object.values(M.FONDOS).some(x => x.lugar === F.esc)) F.esc = M.FONDOS[d.setFondo].lugar; S.fondo = d.setFondo; if (d.setFondo === 'atardecer') S.cielo = 'atardecer'; if (d.setFondo === 'cabina') entrarCabina(); if (d.setFondo === 'frente' || d.setFondo === 'parabrisas') entrarFrente(); });
   if (d.setCielo) return cambio(() => { S.cielo = d.setCielo; });
+  if ('solAuto' in d) return cambio(() => { F.sol = null; });
   if (d.emo) return cambio(() => { S.emo = S.emo.includes(d.emo) ? S.emo.filter(x => x !== d.emo) : [...S.emo, d.emo]; });
   if (d.setFmt) return cambio(() => { F.fmt = d.setFmt; });
   if ('setToma' in d) return cambio(() => { if (CREATIVAS[F.toma]) F.crea = F.toma; F.toma = d.setToma; });
@@ -1520,13 +1555,13 @@ $('#bSorpresa').addEventListener('click', () => cambio(() => {
   aplicarProducto(prods[Math.floor(Math.random() * prods.length)]);
   M.RAND.escena(); M.RAND.fondo(); M.RAND.personas(); if (S.pz.v) M.RAND.vehiculo();
   for (let i = 0; i < 40 && !lugarCabe(); i++) M.RAND.fondo();
-  ajustarRoles();
+  ajustarRoles(); F.sol = null;
   if (F.crea && !creativasDisp().includes(F.crea)) F.crea = '';
   revi = null;
 }));
 $('#bBiblio').addEventListener('click', panelBiblio);
 $('#bGpt').addEventListener('click', panelGpt);
-$('#marca').addEventListener('click', e => { e.preventDefault(); quitarRef(false); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.toma = ''; F.crea = ''; F.luz = ''; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
+$('#marca').addEventListener('click', e => { e.preventDefault(); quitarRef(false); cambio(() => { S.fam = 'banner'; S.modo = 'rapido'; S.emo = ['alegría']; F.texto = ''; F.libre = 'en el centro'; F.toma = ''; F.crea = ''; F.luz = ''; F.sol = null; F.nombre = ''; F.extra = ''; F.temporada = ''; F.recurso = ''; aplicarProducto('Seguro de carro'); revi = null; }); aviso('Escena nueva'); });
 
 // Eventos de la sección plegable "Partir de una imagen (opcional)"
 $('#refToggle')?.addEventListener('click', () => { refAbierto = !refAbierto; pintarRef(); });
@@ -1738,7 +1773,7 @@ function quitarPieza(ir) {
 }
 
 /* ---------- Interacciones jugables del tablero (cielo, sol, cámara, globito y arrastre a 6 casillas) ---------- */
-let arrastreTab = null, pendTab = null, solArr = false, recienArrastro = false;
+let arrastreTab = null, pendTab = null, solArr = null, recienArrastro = false;
 const CAM_PASOS = [
   ['', '', 'Normal'],
   ['pm', '', 'Cerca'],
@@ -1866,7 +1901,8 @@ $('#lienzo').addEventListener('pointerdown', e => {
   const sol = e.target.closest('[data-sol-drag]');
   if (sol) {
     e.stopPropagation();
-    solArr = true;
+    const p0 = solPos(), r0 = $('#lienzo').getBoundingClientRect();
+    solArr = {dx: p0.x - (e.clientX - r0.left) / r0.width * 100, dy: p0.y - (e.clientY - r0.top) / r0.height * 100, x0: e.clientX, y0: e.clientY, pos: null};
     sol.classList.add('dragging');
     try { sol.setPointerCapture(e.pointerId); } catch (_) {}
     return;
@@ -1880,7 +1916,12 @@ $('#lienzo').addEventListener('pointerdown', e => {
 window.addEventListener('pointermove', e => {
   if (solArr) {
     const L = $('#lienzo'), r = L.getBoundingClientRect();
-    aplicarSolTablero(L, ((e.clientX - r.left) / r.width) * 100);
+    if (!solArr.pos && Math.hypot(e.clientX - solArr.x0, e.clientY - solArr.y0) < 4) return;
+    const x = Math.max(SOL_LIM.x0, Math.min(SOL_LIM.x1, (e.clientX - r.left) / r.width * 100 + solArr.dx));
+    const y = Math.max(SOL_LIM.y0, Math.min(SOL_LIM.y1, (e.clientY - r.top) / r.height * 100 + solArr.dy));
+    solArr.pos = {x, y, fijo: true, nivel: solNivel(y)};
+    L.classList.add('sol-arrastra');
+    aplicarSolTablero(L, solArr.pos);
     return;
   }
   if (arrastreTab && e.pointerId === arrastreTab.pointerId) {
@@ -1898,10 +1939,12 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', e => {
   if (solArr) {
-    solArr = false;
+    const pos = solArr.pos;
+    solArr = null;
+    $('#lienzo').classList.remove('sol-arrastra');
     $('#lienzo').querySelector('[data-sol-drag]')?.classList.remove('dragging');
     recienArrastro = true; setTimeout(() => { recienArrastro = false; }, 120);
-    if (!F.luz) { cambio(() => { F.luz = 'integrada'; }); aviso('Luz integrada al ambiente'); }
+    if (pos) dejarSol(pos.x, pos.y);
     return;
   }
   if (arrastreTab && e.pointerId === arrastreTab.pointerId) { terminarArrastreTab(false); return; }
@@ -1911,7 +1954,7 @@ window.addEventListener('pointerup', e => {
   }
 });
 window.addEventListener('pointercancel', e => {
-  if (solArr) { solArr = false; $('#lienzo').querySelector('[data-sol-drag]')?.classList.remove('dragging'); }
+  if (solArr) { solArr = null; $('#lienzo').classList.remove('sol-arrastra'); $('#lienzo').querySelector('[data-sol-drag]')?.classList.remove('dragging'); aplicarSolTablero($('#lienzo'), solPos()); }
   if (arrastreTab && e.pointerId === arrastreTab.pointerId) terminarArrastreTab(true);
   if (pendTab && e.pointerId === pendTab.pointerId) pendTab = null;
 });
@@ -1961,8 +2004,8 @@ function tocarLienzo(e) {
 }
 document.addEventListener('keydown', e => {
   if (e.target.closest?.('[data-sol-drag]')) {
-    if (e.key === 'ArrowLeft') { e.preventDefault(); aplicarSolTablero($('#lienzo'), solXPct - 8); if (!F.luz) cambio(() => { F.luz = 'integrada'; }); }
-    if (e.key === 'ArrowRight') { e.preventDefault(); aplicarSolTablero($('#lienzo'), solXPct + 8); if (!F.luz) cambio(() => { F.luz = 'integrada'; }); }
+    const mv = {ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4]}[e.key];
+    if (mv) { e.preventDefault(); const q = solPos(); dejarSol(q.x + mv[0], q.y + mv[1]); }
     return;
   }
   if (!selPz || e.target.closest?.('input,textarea,select,[contenteditable]')) return;

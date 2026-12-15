@@ -82,26 +82,30 @@ function luzBloque() {
   if (!nivel) return '';
   const fuerte = nivel === 'marcada', spot = S.fam === 'spot', fondo = S.fondo, cielo = S.cielo;
   // la luz entra por el lado contrario a la acción, salvo en contraluz
-  const lado = /izquierda/.test(F.libre || '') ? 'la derecha' : 'la izquierda', otro = lado === 'la derecha' ? 'la izquierda' : 'la derecha';
+  const sol = solPos(), mandaSol = solManda(), ladoSol = F.sol && !spot ? solLado(sol.x) : '';
+  const lado = /izquierda|derecha/.test(ladoSol) ? 'la ' + ladoSol : /izquierda/.test(F.libre || '') ? 'la derecha' : 'la izquierda', otro = lado === 'la derecha' ? 'la izquierda' : 'la derecha';
   const contraluz = creaTm() === 'c_contraluz';
   let fuente;
   if (spot) fuente = `luz de estudio desde ${lado} y arriba`;
-  else if (fondo === 'cabina' || fondo === 'parabrisas') fuente = cielo === 'noche' ? 'la luz de la calle y del tablero entra por el parabrisas' : 'la luz del día entra por el parabrisas y las ventanas';
-  else if (fondo === 'interior') fuente = `la luz entra por una ventana a ${lado}`;
+  else if (fondo === 'cabina' || fondo === 'parabrisas') fuente = cielo === 'noche' ? 'la luz de la calle y del tablero entra por el parabrisas' : mandaSol ? `la luz ${{alto: 'del día', tarde: 'cálida de media tarde', bajo: 'cálida y baja del atardecer', ocaso: 'coral y muy baja del ocaso'}[sol.nivel]} entra por el parabrisas y las ventanas${/izquierda|derecha/.test(ladoSol) ? ', más fuerte desde ' + lado : ''}` : 'la luz del día entra por el parabrisas y las ventanas';
+  else if (fondo === 'interior') fuente = `la luz ${mandaSol ? ({alto: 'clara del día', tarde: 'cálida de media tarde', bajo: 'cálida y baja del atardecer', ocaso: 'coral y muy baja del ocaso'}[sol.nivel]) + ' ' : ''}entra por una ventana a ${lado}`;
   else if (contraluz) fuente = 'el sol está detrás de la acción, frente a la cámara';
+  else if (mandaSol) fuente = `es ${SOL_NIVEL[sol.nivel].hora}${ladoSol === 'centro' ? '; el sol está al fondo, hacia el centro' : `; el sol está al fondo, a ${lado}`}${{alto: ', y da luz clara y pareja', tarde: ', y da luz cálida suave', bajo: ', y da luz cálida y rasante', ocaso: ', y da luz coral rasante; el ambiente baja a lavanda e índigo'}[sol.nivel]}`;
   else if (cielo === 'atardecer') fuente = `sol bajo desde ${lado}, cálido`;
   else if (cielo === 'noche') fuente = 'faroles, ventanas encendidas y faros del vehículo';
   else if (cielo === 'blanco') fuente = `luz suave y difusa desde ${lado}`;
   else fuente = `sol alto desde ${lado}`;
-  const largo = contraluz ? 'hacia la cámara' : `hacia ${otro}`;
+  const dentroS = /^(interior|cabina|parabrisas)$/.test(fondo);
+  const largo = mandaSol && !spot && !dentroS ? solSombra(sol) : contraluz ? 'hacia la cámara' : `hacia ${otro}`;
+  const medida = mandaSol && !spot ? SOL_NIVEL[sol.nivel].sombra : '';
   const dentroL = /^(interior|cabina)$/.test(fondo), conV = S.pz.v, cosas = ['persona', S.pets.length ? 'mascota' : '', conV ? 'vehículo' : ''].filter(Boolean);
   const sombras = spot
     ? `una sola sombra plana bajo los pies (y bajo las llantas o la mascota), alargada ${largo}${fuerte ? ', bien definida' : ''}; sin piso ni escenario`
     : cielo === 'noche' && !/^(cabina|parabrisas|interior)$/.test(fondo)
       ? `charcos de luz plana en crema o amarillo lima pálido bajo los faroles y delante de los faros; personas y vehículo con su lado iluminado y su sombra plana ${largo}; el resto del ambiente en índigo`
       : fondo === 'cabina' ? `los asientos y el marco de las ventanas dejan sombras planas sobre las personas, ${largo}`
-      : dentroL ? `cada ${cosas.join(', ')} y mueble proyecta su sombra plana sobre el piso ${largo}${fuerte ? ', larga' : ', corta'}; la ventana deja un rectángulo de luz plano sobre el piso y la pared`
-      : `cada ${cosas.join(', ')}, árbol y edificio proyecta su sombra plana sobre el piso ${largo}${cielo === 'atardecer' || contraluz || fuerte ? ', larga' : ', corta'}; los edificios y árboles dan sombra plana sobre la calle o el pasto, y si una persona queda dentro de esa sombra, su ropa toma el tono de sombra`;
+      : dentroL ? `cada ${cosas.join(', ')} y mueble proyecta su sombra plana sobre el piso ${largo}, ${medida || (fuerte ? 'larga' : 'corta')}; la ventana deja un rectángulo de luz plano sobre el piso y la pared`
+      : `cada ${cosas.join(', ')}, árbol y edificio proyecta su sombra plana sobre el piso ${largo}, ${medida || (cielo === 'atardecer' || contraluz || fuerte ? 'larga' : 'corta')}; los edificios y árboles dan sombra plana sobre la calle o el pasto, y si una persona queda dentro de esa sombra, su ropa toma el tono de sombra`;
   const volumen = `en ${spot ? (conV ? 'ropa y carrocería' : 'ropa') : dentroL ? (fondo === 'cabina' ? 'ropa y asientos' : 'ropa, muebles y paredes') : (conV ? 'ropa, carrocería, edificios y árboles' : 'ropa, edificios y árboles')}, el lado que mira a la luz va en su color y el lado contrario lleva un solo plano de sombra con borde limpio${fuerte ? ', más oscuro y con más contraste' : ''}`;
   const borde = cielo === 'atardecer' || contraluz ? ' Un filo cálido plano en coral o crema marca el borde que mira al sol.' : '';
   return `LUZ Y SOMBRA (integra la escena con la luz del ambiente): ${fuente}. Sombras: ${sombras}. Volumen: ${volumen}.${borde} Todo en formas planas de color con borde limpio, como el resto de la ilustración: sombras en lavanda #8089C4 o índigo #28318C con algo de transparencia, nunca negro ni gris; sin degradados de render, desenfoque, brillos, halos ni destellos. Las caras y la piel siguen en un solo color plano, sin sombras. Todas las sombras van hacia el mismo lado.`;

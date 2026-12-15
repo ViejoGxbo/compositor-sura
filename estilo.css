@@ -620,7 +620,11 @@ main:focus { outline: none; }
 .lienzo.cielo-dia .c-dia,
 .lienzo.cielo-atardecer .c-atardecer,
 .lienzo.cielo-noche .c-noche,
-.lienzo.cielo-blanco .c-blanco { opacity: 1; }
+.lienzo.cielo-blanco .c-blanco,
+.lienzo.sol-vivo .c-sol { opacity: 1; }
+.lienzo-cielo .c-sol { background: linear-gradient(180deg, var(--sol-c1, #CFE4FF) 0%, var(--sol-c2, #EBF3FF) 55%, var(--sol-c3, #F8FAFF) 100%); }
+/* el único sol del tablero es el que se arrastra */
+.lienzo .st-astro-atardecer { display: none; }
 .lienzo.es-spot .lienzo-cielo,
 .lienzo.es-spot .lienzo-stage { opacity: 0; }
 .lienzo.es-vineta .lienzo-cielo,
@@ -706,7 +710,7 @@ main:focus { outline: none; }
 
 /* Sol / Luna plano arrastrable en el cielo (gira y alarga las sombras en vivo) */
 .luz-foco {
-  position: absolute; left: var(--sol-x, 76%); top: var(--sol-y, 22%); z-index: 6;
+  position: absolute; left: var(--sol-x, 76%); top: var(--sol-y, 30%); z-index: 8;
   width: 34px; height: 34px; border-radius: 50%; padding: 0;
   background: #FFE58F; border: 2px solid #FFFFFF; color: #7C4D00;
   display: grid; place-items: center; font-size: 17px;
@@ -719,6 +723,15 @@ main:focus { outline: none; }
 .luz-foco.activa { opacity: 1; background: #FFE268; }
 .luz-foco.fuerte { background: #E2E92D; border-color: #FFFFFF; color: #031163; }
 .luz-foco:hover, .luz-foco.dragging { opacity: 1; transform: translate(-50%, -50%) scale(1.14); cursor: grabbing; }
+.lienzo.sol-vivo .luz-foco { background: var(--sol-sun, #FFE268); border-color: #FFFFFF; }
+.lienzo.sol-arrastra .lienzo-hud { opacity: .2; transition: opacity .2s ease; }
+.lienzo.sol-arrastra .lienzo-stage .st-svg * { transition: none; }
+.luz-foco::after {
+  content: attr(data-nivel); position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+  padding: 2px 8px; border-radius: 999px; background: #111629; color: #FFFFFF;
+  font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s ease;
+}
+.luz-foco.dragging::after, .luz-foco:focus-visible::after { opacity: 1; }
 .lienzo.cielo-noche .luz-foco { background: #E2E92D; border-color: #2B429E; color: #031163; }
 
 /* 6 Casillas interactivas de caída (se iluminan al arrastrar una ficha) */
