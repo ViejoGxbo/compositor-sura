@@ -12,20 +12,25 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="icon" href="data:,">
 <script>try{var t=localStorage.getItem('sura-tema');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="estilo.css?v=20261216k">
+<link rel="stylesheet" href="estilo.css?v=20261216r">
 </head>
 <body>
 <header class="top">
-  <a class="marca" href="#" id="marca" aria-label="Compositor SURA, empezar de nuevo" title="Empezar una escena nueva">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0332C6"/><path d="M27 13.5c-2.2-2.4-9.6-3-10.6 1.2-1.1 4.6 11.8 3.6 10.6 9.4-1 4.6-9.4 4.4-12.2 1.4" fill="none" stroke="#E2E92D" stroke-width="3.2" stroke-linecap="round"/></svg>
-    <span>Compositor <b>SURA</b></span>
-  </a>
-  <nav class="acciones" aria-label="Herramientas principales">
-    <button class="btn suave" id="bDeshacer" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled><i class="ph-duotone ph-arrow-counter-clockwise" aria-hidden="true"></i><span>Deshacer</span></button>
-    <button class="btn suave acento-lima" id="bSorpresa" aria-label="Sorpréndeme" title="Crear escena al azar"><i class="ph-duotone ph-sparkle" aria-hidden="true"></i><span>Sorpréndeme</span></button>
-    <button class="btn suave" id="bBiblio" aria-label="Mis ilustraciones"><i class="ph-duotone ph-images" aria-hidden="true"></i><span>Mis ilustraciones</span><em class="cnt" id="nBiblio"></em></button>
-    <button class="btn suave" id="bGpt" aria-label="Instrucciones para ChatGPT"><i class="ph-duotone ph-book-open-text" aria-hidden="true"></i><span>Instrucciones</span></button>
-    <button class="btn suave solo-ico" id="bTema" aria-label="Cambiar entre modo claro y oscuro" title="Cambiar tema"><i class="ph-duotone ph-moon-stars ico-luna" aria-hidden="true"></i><i class="ph-duotone ph-sun ico-sol" aria-hidden="true"></i></button>
+  <div class="top-izq">
+    <a class="marca" href="#" id="marca" aria-label="Compositor SURA, empezar de nuevo" title="Empezar una escena nueva">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0332C6"/><path d="M27 13.5c-2.2-2.4-9.6-3-10.6 1.2-1.1 4.6 11.8 3.6 10.6 9.4-1 4.6-9.4 4.4-12.2 1.4" fill="none" stroke="#E2E92D" stroke-width="3.2" stroke-linecap="round"/></svg>
+      <span>Compositor <b>SURA</b></span>
+    </a>
+    <span class="top-sep" aria-hidden="true"></span>
+    <div class="top-edit" role="group" aria-label="Edición rápida">
+      <button type="button" class="btn suave" id="bDeshacer" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled><i class="ph-duotone ph-arrow-counter-clockwise" aria-hidden="true"></i><span>Deshacer</span></button>
+      <button type="button" class="btn suave acento-lima" id="bSorpresa" aria-label="Sorpréndeme" title="Crear escena al azar"><i class="ph-duotone ph-sparkle" aria-hidden="true"></i><span>Sorpréndeme</span></button>
+    </div>
+  </div>
+  <nav class="acciones" aria-label="Herramientas secundarias">
+    <button type="button" class="btn suave" id="bBiblio" aria-label="Mis ilustraciones"><i class="ph-duotone ph-images" aria-hidden="true"></i><span>Mis ilustraciones</span><em class="cnt" id="nBiblio"></em></button>
+    <button type="button" class="btn suave" id="bGpt" aria-label="Instrucciones para ChatGPT"><i class="ph-duotone ph-book-open-text" aria-hidden="true"></i><span>Instrucciones</span></button>
+    <button type="button" class="btn suave solo-ico" id="bTema" aria-label="Cambiar entre modo claro y oscuro" title="Cambiar tema"><i class="ph-duotone ph-moon-stars ico-luna" aria-hidden="true"></i><i class="ph-duotone ph-sun ico-sol" aria-hidden="true"></i></button>
   </nav>
 </header>
 
@@ -34,17 +39,17 @@
 <main class="mesa" id="principal" tabindex="-1">
   <h1 class="solo-lector">Compositor de ilustración SURA</h1>
 
-  <!-- Columna izquierda: 1. Producto -> 2. Frase interactiva -> 3. Ajustes opcionales -->
-  <section class="brief" aria-label="Describe tu escena">
+  <!-- Zona izquierda: Producto -> Frase editable -> Copiar prompt -> Segundo plano plegado -->
+  <section class="brief" aria-label="Arma tu escena">
     <div class="bloque-sec">
-      <span class="rot">1 · Elige un producto</span>
+      <span class="rot">Producto</span>
       <div class="prods" id="prods" role="group" aria-label="Productos SURA"></div>
     </div>
 
-    <div class="brief-card">
+    <div class="escena-bloque">
       <div class="brief-cab">
-        <span class="rot">2 · Arma tu escena</span>
-        <span class="hint">Toca cualquier ficha para cambiarla</span>
+        <span class="rot">Arma tu escena</span>
+        <span class="hint">Toca cualquier ficha para editarla</span>
       </div>
       <p class="frase" id="frase" aria-live="polite"></p>
       <p class="frase-aviso" id="fraseAviso" hidden></p>
@@ -52,51 +57,66 @@
 
     <div id="avisos" aria-live="polite"></div>
 
-    <section class="ref-sec" id="refSec" aria-label="Partir de una imagen de referencia">
-      <button type="button" class="ref-toggle" id="refToggle" aria-expanded="false" aria-controls="refCuerpo">
-        <span class="ref-tog-ico" aria-hidden="true"><i class="ph-duotone ph-image-square"></i></span>
-        <span class="ref-tog-txt">
-          <b>Partir de una imagen <small>(opcional)</small></b>
-          <span id="refSub">Sube una foto, boceto o captura como guía para ChatGPT</span>
-        </span>
-        <em class="ref-badge" id="refBadge" hidden></em>
-        <i class="ph ph-caret-down ref-caret" aria-hidden="true"></i>
+    <div class="cta-zona" role="region" aria-label="Acción principal">
+      <button type="button" class="btn prim cta-copiar" id="bCopiarHero">
+        <i class="ph-duotone ph-copy" aria-hidden="true"></i>
+        <span>Copiar prompt</span>
       </button>
-      <input type="file" id="refInput" accept="image/jpeg,image/png,image/webp" class="solo-lector">
-      <div class="ref-cuerpo" id="refCuerpo" hidden></div>
-    </section>
+      <span class="cta-meta" id="ctaMeta">Listo para pegar en ChatGPT</span>
+    </div>
 
-    <div class="detalles-sec">
-      <div class="detalles-cab">
-        <span class="rot">3 · Afinar detalles <small>(opcional)</small></span>
+    <div class="secundarios">
+      <section class="ref-sec" id="refSec" aria-label="Partir de una imagen de referencia">
+        <button type="button" class="ref-toggle" id="refToggle" aria-expanded="false" aria-controls="refCuerpo">
+          <span class="ref-tog-ico" aria-hidden="true"><i class="ph-duotone ph-image-square"></i></span>
+          <span class="ref-tog-txt">
+            <b>Partir de una imagen <small>(opcional)</small></b>
+            <span id="refSub">Sube una foto, boceto o captura como guía para ChatGPT</span>
+          </span>
+          <em class="ref-badge" id="refBadge" hidden></em>
+          <i class="ph ph-caret-down ref-caret" aria-hidden="true"></i>
+        </button>
+        <input type="file" id="refInput" accept="image/jpeg,image/png,image/webp" class="solo-lector">
+        <div class="ref-cuerpo" id="refCuerpo" hidden></div>
+      </section>
+
+      <div class="detalles-sec">
+        <div class="detalles-cab">
+          <span class="rot">Afinar detalles <small>(opcional)</small></span>
+        </div>
+        <div class="detalles-nav" id="detNav" role="tablist" aria-label="Detalles opcionales"></div>
+        <div class="detalles-panel" id="afinar" hidden></div>
       </div>
-      <div class="detalles-nav" id="detNav" role="tablist" aria-label="Detalles opcionales"></div>
-      <div class="detalles-panel" id="afinar" hidden></div>
     </div>
   </section>
 
-  <!-- Columna derecha: Tablero visual de composición + Entregar / Revisar / Prompt -->
-  <aside class="escenario" aria-label="Vista previa y entrega">
+  <!-- Zona derecha: Tablero vivo + Salida secundaria en pestañas -->
+  <aside class="escenario" aria-label="Tablero y entrega">
     <div class="pegajoso">
-      <div class="preview-card">
-        <figure class="lienzo" id="lienzo"></figure>
-        <div class="bandeja-rapida" id="bandejaRapida" role="group" aria-label="Agregar o arrastrar elementos al tablero">
-          <button type="button" class="br-item" data-add-kind="persona" aria-label="Arrastra al tablero o toca para agregar una persona"><i class="ph-duotone ph-user-plus" aria-hidden="true"></i><span>+ Persona</span></button>
-          <button type="button" class="br-item" data-add-kind="mascota" aria-label="Arrastra al tablero o toca para agregar una mascota"><i class="ph-duotone ph-paw-print" aria-hidden="true"></i><span>+ Mascota</span></button>
-          <button type="button" class="br-item" data-add-kind="vehiculo" aria-label="Arrastra al tablero o toca para agregar un vehículo"><i class="ph-duotone ph-car-profile" aria-hidden="true"></i><span>+ Vehículo</span></button>
-          <span class="br-tip">Arrastra al tablero o toca una ficha</span>
-        </div>
-        <div class="preview-pie">
-          <figcaption class="pie" id="pie"></figcaption>
+      <div class="tablero-zona">
+        <div class="tablero-cab">
+          <div class="lienzo-hud-bar" id="lienzoHud"><div class="hud-izq"></div><div class="hud-der"></div></div>
           <div class="fmt-quick" id="lienzoBar" role="group" aria-label="Formato rápido"></div>
+        </div>
+        <div class="lienzo-marco" id="lienzoMarco">
+          <figure class="lienzo" id="lienzo"></figure>
+        </div>
+        <div class="herr-dock" id="herrDock" role="toolbar" aria-label="Acciones rápidas del elemento seleccionado" hidden></div>
+        <div class="tablero-pie">
+          <div class="bandeja-rapida" id="bandejaRapida" role="group" aria-label="Agregar o arrastrar elementos al tablero">
+            <button type="button" class="br-item" data-add-kind="persona" aria-label="Arrastra al tablero o toca para agregar una persona"><i class="ph-duotone ph-user-plus" aria-hidden="true"></i><span>+ Persona</span></button>
+            <button type="button" class="br-item" data-add-kind="mascota" aria-label="Arrastra al tablero o toca para agregar una mascota"><i class="ph-duotone ph-paw-print" aria-hidden="true"></i><span>+ Mascota</span></button>
+            <button type="button" class="br-item" data-add-kind="vehiculo" aria-label="Arrastra al tablero o toca para agregar un vehículo"><i class="ph-duotone ph-car-profile" aria-hidden="true"></i><span>+ Vehículo</span></button>
+          </div>
+          <figcaption class="pie" id="pie"></figcaption>
         </div>
       </div>
 
-      <div class="salida-card">
-        <div class="estudio-tabs" role="tablist" aria-label="Salida y revisión">
+      <div class="salida-zona">
+        <div class="estudio-tabs" role="tablist" aria-label="Referencias, revisión y prompt">
           <button type="button" role="tab" id="tabEntregar" data-tab="entregar" aria-selected="true" aria-controls="panelEntregar">
             <i class="ph-duotone ph-paper-plane-tilt" aria-hidden="true"></i>
-            <span>Entregar</span>
+            <span>Referencias y pasos</span>
           </button>
           <button type="button" role="tab" id="tabRevisar" data-tab="revisar" aria-selected="false" aria-controls="panelRevisar">
             <i class="ph-duotone ph-check-circle" aria-hidden="true"></i>
@@ -131,18 +151,23 @@
 <div class="panel" id="panel" role="dialog" aria-modal="true" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="motor.js?v=20261216k"></script>
-<script src="figuras.js?v=20261216k"></script>
-<script src="fondos.js?v=20261216k"></script>
-<script src="prompt/base.js?v=20261216k"></script>
-<script src="prompt/marca.js?v=20261216k"></script>
-<script src="prompt/escena.js?v=20261216k"></script>
-<script src="prompt/validar.js?v=20261216k"></script>
-<script src="prompt/sol.js?v=20261216k"></script>
-<script src="prompt/fundido.js?v=20261216k"></script>
-<script src="prompt/compilar.js?v=20261216k"></script>
-<script src="app.js?v=20261216k"></script>
-<script src="armador.js?v=20261216k"></script>
-<script src="referencias.js?v=20261216k"></script>
+<div class="barra-movil" id="barraMovil" role="region" aria-label="Acciones rápidas en móvil">
+  <button type="button" class="btn linea bm-tab" id="bmTablero"><i class="ph-duotone ph-frame-corners" aria-hidden="true"></i><span>Tablero</span></button>
+  <button type="button" class="btn prim bm-copiar" id="bmCopiar"><i class="ph-duotone ph-copy" aria-hidden="true"></i><span>Copiar prompt</span></button>
+</div>
+
+<script src="motor.js?v=20261216r"></script>
+<script src="figuras.js?v=20261216r"></script>
+<script src="fondos.js?v=20261216r"></script>
+<script src="prompt/base.js?v=20261216r"></script>
+<script src="prompt/marca.js?v=20261216r"></script>
+<script src="prompt/escena.js?v=20261216r"></script>
+<script src="prompt/validar.js?v=20261216r"></script>
+<script src="prompt/sol.js?v=20261216r"></script>
+<script src="prompt/fundido.js?v=20261216r"></script>
+<script src="prompt/compilar.js?v=20261216r"></script>
+<script src="app.js?v=20261216r"></script>
+<script src="armador.js?v=20261216r"></script>
+<script src="referencias.js?v=20261216r"></script>
 </body>
 </html>

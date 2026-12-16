@@ -6,7 +6,29 @@ const FMT = {banner: [1440, 720, 'Banner'], '16:9': [1920, 1080, '16:9'], '1:1':
 const GUARDADO = 'sura-armador';
 const NS = 'http://www.w3.org/2000/svg';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
-let indice = [], fuentes = {}, estado = {fmt: 'banner', items: []}, sel = -1, fuenteAbierta = null, hist = [];
+let indice = [], fuentes = {}, estado = {fmt: 'banner', items: []}, sel = -1, selGrp = null, fuenteAbierta = null, hist = [];
+const grupoIndices = g => g ? estado.items.reduce((a, it, i) => (it.grp === g && a.push(i), a), []) : [];
+const grupoItems = g => g ? estado.items.filter(it => it.grp === g) : [];
+function grupoCaja(lista) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  lista.forEach(it => {
+    const hw = it.bb[2] * Math.abs(it.s) / 2, hh = it.bb[3] * Math.abs(it.s) / 2;
+    if (it.x - hw < x0) x0 = it.x - hw;
+    if (it.y - hh < y0) y0 = it.y - hh;
+    if (it.x + hw > x1) x1 = it.x + hw;
+    if (it.y + hh > y1) y1 = it.y + hh;
+  });
+  return [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0), (x0 + x1) / 2, (y0 + y1) / 2];
+}
+function escalarGrupo(g, factor) {
+  const lista = grupoItems(g); if (!lista.length || !isFinite(factor) || factor <= 0) return;
+  const [, , , , cx, cy] = grupoCaja(lista);
+  lista.forEach(it => {
+    it.x = cx + (it.x - cx) * factor;
+    it.y = cy + (it.y - cy) * factor;
+    it.s *= factor;
+  });
+}
 try { const g = JSON.parse(localStorage.getItem(GUARDADO)); if (g && g.items) estado = g; } catch (e) {}
 const guardar = () => { try { localStorage.setItem(GUARDADO, JSON.stringify(estado)); } catch (e) {} };
 const historia = () => { hist.push(JSON.stringify(estado)); if (hist.length > 50) hist.shift(); };
@@ -101,6 +123,7 @@ function construir() {
     <main class="ar-centro">
       <div class="ar-mesa"><svg class="ar-lienzo" xmlns="${NS}" role="application" aria-label="Lienzo"></svg></div>
       <div class="ar-herr" role="toolbar" aria-label="Pieza seleccionada" hidden>
+        <span class="ar-herr-etiq" hidden></span>
         <button data-h="menos" aria-label="Más pequeña">−</button>
         <input type="range" min="10" max="400" step="1" aria-label="Tamaño">
         <button data-h="mas" aria-label="Más grande">+</button>
@@ -111,12 +134,28 @@ function construir() {
         <button data-h="duplicar">Duplicar</button>
         <button data-h="quitar" class="peligro">Quitar</button>
       </div>
-      <p class="ar-nota">Arrastra las piezas para moverlas. Selecciona una para cambiar su tamaño, voltearla, separarla en partes o quitarla. El SVG se abre en Illustrator con los trazos originales del banco.</p>
+      <p class="ar-nota">Arrastra para mover. Al agregar una ilustración completa se mueve toda junta: haz doble clic sobre una parte para separarla, o usa «Separar todo». El SVG se abre en Illustrator con los trazos originales.</p>
     </main>`;
   document.body.append(panel);
   panel.addEventListener('click', clic);
-  panel.querySelector('.ar-herr input').addEventListener('input', e => { const it = estado.items[sel]; if (!it) return; it.s = +e.target.value / 100 * it.s0; pintarLienzo(false); });
-  panel.querySelector('.ar-herr input').addEventListener('change', () => guardar());
+  let sliderHist = false;
+  const rng = panel.querySelector('.ar-herr input');
+  rng.addEventListener('pointerdown', () => { sliderHist = false; });
+  rng.addEventListener('input', e => {
+    const val = Math.max(10, +e.target.value);
+    if (selGrp) {
+      const lista = grupoItems(selGrp); if (!lista.length) return;
+      if (!sliderHist) { historia(); sliderHist = true; }
+      const cur = lista[0].s / lista[0].s0;
+      escalarGrupo(selGrp, (val / 100) / cur);
+      pintarLienzo(false);
+      return;
+    }
+    const it = estado.items[sel]; if (!it) return;
+    if (!sliderHist) { historia(); sliderHist = true; }
+    it.s = val / 100 * it.s0; pintarLienzo(false);
+  });
+  rng.addEventListener('change', () => { sliderHist = false; guardar(); });
   panel.addEventListener('keydown', tecla);
   const L = panel.querySelector('.ar-lienzo');
   L.addEventListener('pointerdown', agarrar);
@@ -159,8 +198,10 @@ async function pintarLista() {
     <div class="ar-piezas">${f.piezas.map((p, k) => `<button data-pieza="${k}" title="Agregar esta pieza"><svg viewBox="${p.bb.join(' ')}" aria-hidden="true">${marcado(f.id, p.ruta)}</svg></button>`).join('')}</div>`;
 }
 function escalaBase(f) { const [, AH] = FMT[estado.fmt]; return AH * .9 / f.vb[3]; }
-function nuevoItem(f, p, x, y, s) {
-  return {src: f.id, ruta: p.ruta, bb: p.bb, x, y, s, s0: s, fx: 1};
+function nuevoItem(f, p, x, y, s, grp) {
+  const it = {src: f.id, ruta: p.ruta, bb: p.bb, x, y, s, s0: s, fx: 1};
+  if (grp) it.grp = grp;
+  return it;
 }
 function pintarLienzo(conHerr = true) {
   const [AW, AH] = FMT[estado.fmt];
@@ -169,23 +210,42 @@ function pintarLienzo(conHerr = true) {
   panel.querySelectorAll('[data-fmt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fmt === estado.fmt));
   const faltan = [...new Set(estado.items.map(i => i.src))].filter(id => !fuentes[id]);
   if (faltan.length) { L.innerHTML = `<rect width="${AW}" height="${AH}" fill="#fff"/><text x="${AW / 2}" y="${AH / 2}" text-anchor="middle" font-size="${AH / 24}" fill="#8089C4">Cargando piezas…</text>`; Promise.all(faltan.map(cargarFuente)).then(() => pintarLienzo()); return; }
+  if (selGrp && !grupoItems(selGrp).length) selGrp = null;
   let h = `<rect width="${AW}" height="${AH}" fill="#fff"/>`;
   estado.items.forEach((it, i) => {
     const [bx, by, bw, bh] = it.bb, cx = bx + bw / 2, cy = by + bh / 2;
-    h += `<g class="ar-pz${i === sel ? ' sel' : ''}" data-i="${i}" transform="translate(${r(it.x)} ${r(it.y)}) scale(${r4(it.s * it.fx)} ${r4(it.s)}) translate(${r(-cx)} ${r(-cy)})">${marcado(it.src, it.ruta)}<rect class="ar-caja" x="${bx}" y="${by}" width="${bw}" height="${bh}" vector-effect="non-scaling-stroke"/></g>`;
+    h += `<g class="ar-pz${!selGrp && i === sel ? ' sel' : ''}" data-i="${i}" transform="translate(${r(it.x)} ${r(it.y)}) scale(${r4(it.s * it.fx)} ${r4(it.s)}) translate(${r(-cx)} ${r(-cy)})">${marcado(it.src, it.ruta)}<rect class="ar-caja" x="${bx}" y="${by}" width="${bw}" height="${bh}" vector-effect="non-scaling-stroke"/></g>`;
   });
+  if (selGrp) {
+    const [gx, gy, gw, gh] = grupoCaja(grupoItems(selGrp));
+    h += `<rect class="ar-grp-caja" x="${r(gx)}" y="${r(gy)}" width="${r(gw)}" height="${r(gh)}" vector-effect="non-scaling-stroke"/>`;
+  }
   if (!estado.items.length) h += `<text x="${AW / 2}" y="${AH / 2}" text-anchor="middle" font-size="${AH / 22}" fill="#8089C4">Elige una ilustración a la izquierda y agrega piezas</text>`;
   L.innerHTML = h;
   if (conHerr) pintarHerr();
 }
 const r = n => Math.round(n * 10) / 10, r4 = n => Math.round(n * 10000) / 10000;
 function pintarHerr() {
-  const herr = panel.querySelector('.ar-herr'), it = estado.items[sel];
+  const herr = panel.querySelector('.ar-herr'), etiq = herr.querySelector('.ar-herr-etiq'), btnSep = herr.querySelector('[data-h=separar]');
+  if (selGrp) {
+    const lista = grupoItems(selGrp);
+    if (!lista.length) { selGrp = null; herr.hidden = true; return; }
+    herr.hidden = false;
+    etiq.hidden = false;
+    etiq.textContent = `Ilustración completa (${lista.length} partes · doble clic en una parte para separarla)`;
+    herr.querySelector('input').value = Math.min(400, Math.max(10, Math.round(lista[0].s / lista[0].s0 * 100)));
+    btnSep.textContent = 'Separar todo';
+    btnSep.disabled = false;
+    return;
+  }
+  const it = estado.items[sel];
   herr.hidden = !it;
   if (!it) return;
-  herr.querySelector('input').value = Math.round(it.s / it.s0 * 100);
+  etiq.hidden = true;
+  herr.querySelector('input').value = Math.min(400, Math.max(10, Math.round(it.s / it.s0 * 100)));
   const f = fuentes[it.src];
-  herr.querySelector('[data-h=separar]').disabled = !f || hijosVisibles(nodoDe(it.src, it.ruta)).length < 2;
+  btnSep.textContent = 'Separar';
+  btnSep.disabled = !f || hijosVisibles(nodoDe(it.src, it.ruta)).length < 2;
 }
 async function clic(e) {
   const b = e.target.closest('button'); if (!b) return;
@@ -194,25 +254,67 @@ async function clic(e) {
   if (d.fuente) { fuenteAbierta = d.fuente; pintarLista(); return; }
   if (d.ar === 'volver') { fuenteAbierta = null; pintarLista(); return; }
   if (d.ar === 'cerrar') return cerrar();
-  if (d.ar === 'deshacer') { if (hist.length) { estado = JSON.parse(hist.pop()); sel = -1; guardar(); pintarLienzo(); } return; }
-  if (d.ar === 'vaciar') { if (!estado.items.length) return; historia(); estado.items = []; sel = -1; guardar(); pintarLienzo(); return; }
+  if (d.ar === 'deshacer') { if (hist.length) { estado = JSON.parse(hist.pop()); sel = -1; selGrp = null; guardar(); pintarLienzo(); } return; }
+  if (d.ar === 'vaciar') { if (!estado.items.length) return; historia(); estado.items = []; sel = -1; selGrp = null; guardar(); pintarLienzo(); return; }
   if (d.ar === 'exportar') return exportar();
   const [AW, AH] = FMT[estado.fmt];
   if (d.todo) {
     const f = fuentes[d.todo], s = escalaBase(f), vcx = f.vb[0] + f.vb[2] / 2, vcy = f.vb[1] + f.vb[3] / 2;
+    const grp = f.piezas.length > 1 ? 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : null;
     historia();
-    f.piezas.forEach(p => { const cx = p.bb[0] + p.bb[2] / 2, cy = p.bb[1] + p.bb[3] / 2; estado.items.push(nuevoItem(f, p, AW / 2 + (cx - vcx) * s, AH / 2 + (cy - vcy) * s, s)); });
-    sel = -1; guardar(); pintarLienzo(); return;
+    f.piezas.forEach(p => { const cx = p.bb[0] + p.bb[2] / 2, cy = p.bb[1] + p.bb[3] / 2; estado.items.push(nuevoItem(f, p, AW / 2 + (cx - vcx) * s, AH / 2 + (cy - vcy) * s, s, grp)); });
+    selGrp = grp; sel = grp ? -1 : estado.items.length - 1; guardar(); pintarLienzo(); return;
   }
   if (d.pieza !== undefined) {
     const f = fuentes[fuenteAbierta], p = f.piezas[+d.pieza];
     historia();
     estado.items.push(nuevoItem(f, p, AW / 2, AH / 2, escalaBase(f)));
-    sel = estado.items.length - 1; guardar(); pintarLienzo(); return;
+    selGrp = null; sel = estado.items.length - 1; guardar(); pintarLienzo(); return;
   }
   if (d.h) herramienta(d.h);
 }
 function herramienta(h) {
+  if (selGrp) {
+    const lista = grupoItems(selGrp); if (!lista.length) { selGrp = null; pintarLienzo(); return; }
+    historia();
+    if (h === 'mas') escalarGrupo(selGrp, 1.1);
+    if (h === 'menos') escalarGrupo(selGrp, 1 / 1.1);
+    if (h === 'voltear') {
+      const [, , , , cx] = grupoCaja(lista);
+      lista.forEach(it => { it.x = cx - (it.x - cx); it.fx *= -1; });
+    }
+    if (h === 'adelante') {
+      const idxs = grupoIndices(selGrp), ult = idxs[idxs.length - 1];
+      if (ult < estado.items.length - 1) {
+        const sig = estado.items.splice(ult + 1, 1)[0];
+        estado.items.splice(idxs[0], 0, sig);
+      }
+    }
+    if (h === 'atras') {
+      const idxs = grupoIndices(selGrp), pri = idxs[0];
+      if (pri > 0) {
+        const ant = estado.items.splice(pri - 1, 1)[0];
+        estado.items.splice(idxs[idxs.length - 1], 0, ant);
+      }
+    }
+    if (h === 'duplicar') {
+      const nuevoGrp = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      const idxs = grupoIndices(selGrp), ult = idxs[idxs.length - 1];
+      const copias = lista.map(it => ({...JSON.parse(JSON.stringify(it)), grp: nuevoGrp, x: it.x + 30, y: it.y + 30}));
+      estado.items.splice(ult + 1, 0, ...copias);
+      selGrp = nuevoGrp;
+    }
+    if (h === 'quitar') {
+      estado.items = estado.items.filter(it => it.grp !== selGrp);
+      selGrp = null;
+    }
+    if (h === 'separar') {
+      lista.forEach(it => { delete it.grp; });
+      selGrp = null;
+    }
+    guardar(); pintarLienzo();
+    return;
+  }
   const it = estado.items[sel]; if (!it) return;
   historia();
   if (h === 'mas') it.s *= 1.1;
@@ -234,36 +336,88 @@ function herramienta(h) {
   guardar(); pintarLienzo();
 }
 function tecla(e) {
-  if (e.key === 'Escape') { if (sel >= 0) { sel = -1; pintarLienzo(); } else cerrar(); return; }
-  if (sel < 0 || e.target.closest('input')) return;
-  const it = estado.items[sel], paso = e.shiftKey ? 40 : 8;
+  if (e.key === 'Escape') { if (sel >= 0 || selGrp) { sel = -1; selGrp = null; pintarLienzo(); } else cerrar(); return; }
+  if ((sel < 0 && !selGrp) || e.target.closest('input')) return;
+  const paso = e.shiftKey ? 40 : 8;
   const mov = {ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso]}[e.key];
-  if (mov) { e.preventDefault(); it.x += mov[0]; it.y += mov[1]; guardar(); pintarLienzo(); }
+  if (mov) {
+    e.preventDefault();
+    if (selGrp) grupoItems(selGrp).forEach(it => { it.x += mov[0]; it.y += mov[1]; });
+    else { const it = estado.items[sel]; if (it) { it.x += mov[0]; it.y += mov[1]; } }
+    guardar(); pintarLienzo();
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); herramienta('quitar'); }
   if (e.key === '+' || e.key === '=') herramienta('mas');
   if (e.key === '-') herramienta('menos');
 }
-/* ---------- arrastrar ---------- */
+/* ---------- arrastrar y doble clic para separar ---------- */
+let ultTap = null;
+function separarUno(i) {
+  const it = estado.items[i]; if (!it) return;
+  if (it.grp) {
+    const oldGrp = it.grp;
+    historia();
+    delete it.grp;
+    const resto = grupoItems(oldGrp);
+    if (resto.length === 1) delete resto[0].grp;
+    selGrp = null; sel = i;
+    guardar(); pintarLienzo();
+    return;
+  }
+  selGrp = null; sel = i;
+  const f = fuentes[it.src];
+  if (f && hijosVisibles(nodoDe(it.src, it.ruta)).length >= 2) herramienta('separar');
+}
 function agarrar(e) {
   const L = e.currentTarget, g = e.target.closest('.ar-pz');
-  if (!g) { if (sel >= 0) { sel = -1; pintarLienzo(); } return; }
-  const i = +g.dataset.i, it = estado.items[i];
-  if (sel !== i) { sel = i; pintarLienzo(); }
+  if (!g) { ultTap = null; if (sel >= 0 || selGrp) { sel = -1; selGrp = null; pintarLienzo(); } return; }
+  const i = +g.dataset.i, it = estado.items[i]; if (!it) return;
+  const ahora = Date.now();
+  if (ultTap && ultTap.i === i && (ahora - ultTap.t) < 420 && Math.hypot(e.clientX - ultTap.cx, e.clientY - ultTap.cy) < 16) {
+    ultTap = null;
+    e.preventDefault();
+    separarUno(i);
+    return;
+  }
+  ultTap = {i, t: ahora, cx: e.clientX, cy: e.clientY};
+  const esGrupo = !!it.grp;
+  if (esGrupo) {
+    if (selGrp !== it.grp || sel !== -1) { selGrp = it.grp; sel = -1; pintarLienzo(); }
+  } else {
+    if (sel !== i || selGrp) { sel = i; selGrp = null; pintarLienzo(); }
+  }
   const pt = ev => { const m = L.getScreenCTM().inverse(); const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m); return [p.x, p.y]; };
-  const [x0, y0] = pt(e), ox = it.x, oy = it.y;
+  const [x0, y0] = pt(e);
+  const idxs = esGrupo ? grupoIndices(it.grp) : [i];
+  const orig = idxs.map(idx => [idx, estado.items[idx].x, estado.items[idx].y]);
+  const cajaEl = esGrupo ? L.querySelector('.ar-grp-caja') : null;
+  const caja0 = cajaEl ? [+cajaEl.getAttribute('x'), +cajaEl.getAttribute('y')] : null;
   let movido = false;
-  L.setPointerCapture(e.pointerId);
   const mover = ev => {
     const [x, y] = pt(ev);
-    if (!movido && Math.hypot(x - x0, y - y0) < 3) return;
-    if (!movido) { historia(); movido = true; }
-    it.x = ox + x - x0; it.y = oy + y - y0;
-    const nodo = L.querySelector(`.ar-pz[data-i="${i}"]`);
-    const [bx, by, bw, bh] = it.bb;
-    nodo.setAttribute('transform', `translate(${r(it.x)} ${r(it.y)}) scale(${r4(it.s * it.fx)} ${r4(it.s)}) translate(${r(-(bx + bw / 2))} ${r(-(by + bh / 2))})`);
+    const dx = x - x0, dy = y - y0;
+    if (!movido && Math.hypot(dx, dy) < 3) return;
+    if (!movido) {
+      ultTap = null;
+      try { L.setPointerCapture(e.pointerId); } catch (_) {}
+      historia(); movido = true;
+    }
+    orig.forEach(([idx, ox, oy]) => {
+      const item = estado.items[idx];
+      item.x = ox + dx; item.y = oy + dy;
+      const nodo = L.querySelector(`.ar-pz[data-i="${idx}"]`);
+      if (nodo) {
+        const [bx, by, bw, bh] = item.bb;
+        nodo.setAttribute('transform', `translate(${r(item.x)} ${r(item.y)}) scale(${r4(item.s * item.fx)} ${r4(item.s)}) translate(${r(-(bx + bw / 2))} ${r(-(by + bh / 2))})`);
+      }
+    });
+    if (cajaEl && caja0) {
+      cajaEl.setAttribute('x', r(caja0[0] + dx));
+      cajaEl.setAttribute('y', r(caja0[1] + dy));
+    }
   };
-  const soltar = () => { L.removeEventListener('pointermove', mover); L.removeEventListener('pointerup', soltar); L.removeEventListener('pointercancel', soltar); if (movido) guardar(); };
-  L.addEventListener('pointermove', mover); L.addEventListener('pointerup', soltar); L.addEventListener('pointercancel', soltar);
+  const soltar = () => { window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); window.removeEventListener('pointercancel', soltar); if (movido) guardar(); };
+  window.addEventListener('pointermove', mover); window.addEventListener('pointerup', soltar); window.addEventListener('pointercancel', soltar);
 }
 /* ---------- exportar ---------- */
 function exportar() {

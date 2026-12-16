@@ -264,11 +264,14 @@ function aplicarProducto(nombre) {
 /* ---------- la frase ---------- */
 const ficha = (k, txt, cls = '') => `<span role="button" tabindex="0" class="ficha ${cls}" data-k="${k}" aria-haspopup="dialog" aria-expanded="false">${esc(txt)}</span>`;
 const fraseAntes = {};
-const cieloTxt = () => F.sol && /^(dia|atardecer)$/.test(S.cielo) ? `${CIELO_T[S.cielo]}, ${SOL_NIVEL[solPos().nivel].frase}` : CIELO_T[S.cielo];
+const cieloTxt = () => {
+  const base = F.sol && /^(dia|atardecer)$/.test(S.cielo) ? `${CIELO_T[S.cielo]}, ${SOL_NIVEL[solPos().nivel].frase}` : CIELO_T[S.cielo];
+  return F.fundido ? `${base}, fundido a blanco` : base;
+};
 function pintarFrase() {
   const choque = M.choqueTexto(), gente = !!M.avisoGente();
   let h = `Quiero ${ficha('fam', FAM_T[S.fam])} donde ${F.acc.trim() ? ficha('acc', F.acc.trim()) : ficha('acc', 'escribe qué pasa', 'vacia')}. `;
-  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', cieloTxt())} y ${ficha('fundido', F.fundido ? 'con la parte de arriba fundida a blanco' : 'sin fundido arriba')}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
+  h += S.fam !== 'spot' ? `Pasa en ${ficha('fondo', FONDO_ART[S.fondo])}, ${ficha('cielo', cieloTxt())}. ` : `Va sobre ${ficha('fondo', 'fondo blanco')}, sin escenario. `;
   h += `Aparecen ${ficha('gente', genteTxt(), gente ? 'alerta' : '')} y ${ficha('veh', vehTxt())}. `;
   if (S.fam !== 'spot') h += `La toma es ${ficha('toma', tomaTxt())}. `;
   h += `La luz es ${ficha('luz', LUZ[F.luz || ''][0])}. `;
@@ -584,8 +587,8 @@ function asegurarLienzo(L) {
     </div>
     <img class="ref-calco" alt="" aria-hidden="true" hidden>
     <div class="zona-txt" hidden></div>
-    <div class="lienzo-hud"><div class="hud-izq"></div><div class="hud-der"></div></div>
     <button type="button" class="luz-foco" data-sol-drag aria-label="Sol: arrástralo o muévelo con las flechas. Más abajo, más atardecer" title="Arrastra: más abajo, más atardecer"></button>`;
+  const hud = $('#lienzoHud');
   L._dom = {
     escena: L.querySelector('.escena'),
     stage: L.querySelector('.lienzo-stage'),
@@ -597,8 +600,8 @@ function asegurarLienzo(L) {
     fx: L.querySelector('.fx-puf'),
     calco: L.querySelector('.ref-calco'),
     zt: L.querySelector('.zona-txt'),
-    hudIzq: L.querySelector('.hud-izq'),
-    hudDer: L.querySelector('.hud-der'),
+    hudIzq: hud?.querySelector('.hud-izq'),
+    hudDer: hud?.querySelector('.hud-der'),
     fondoSig: '', efSig: '', hudSig: '', luzIco: '', listo: false
   };
   return L._dom;
@@ -704,7 +707,8 @@ function pintarLienzo() {
   aplicarSolTablero(L, solPos());
   L.classList.toggle('con-fundido', !!F.fundido && S.fam !== 'spot');
   L.style.aspectRatio = `${w}/${h}`;
-  L.style.maxWidth = h > w ? `calc(46vh * ${w / h})` : '';
+  L.style.maxWidth = h > w ? `min(100%, max(220px, calc(48vh * ${w / h})))` : '';
+  $('#lienzoMarco')?.classList.toggle('es-vertical', h > w);
 
   const tm = distTm(), cr = creaTm();
   const choque = M.choqueTexto();
@@ -826,15 +830,14 @@ function pintarLienzo() {
   const camNom = cr === 'c_contra' ? 'Abajo' : cr === 'c_picado' ? 'Arriba' : tm === 'pm' ? 'Cerca' : tm === 'gpg' ? 'Lejos' : (tm || cr) ? cap(tomaTxt()).slice(0, 12) : 'Cámara';
   const cieloHud = F.sol && /^(dia|atardecer)$/.test(cielo) ? SOL_NIVEL[solPos().nivel].n : cap(CIELO_T[cielo]);
   const hudSig = [S.fam, S.fondo, cieloHud, tm, cr, luzCorta, F.fmt].join('|');
-  if (D.hudSig !== hudSig) {
+  if (D.hudSig !== hudSig && D.hudIzq && D.hudDer) {
     D.hudIzq.innerHTML = [
       `<button type="button" class="hud-chip" data-hud="${S.fam === 'spot' ? 'fam' : 'fondo'}">${ph(S.fam === 'spot' ? 'selection-background' : (FONDO_ICO[S.fondo] || 'map-pin'))}<span>${esc(S.fam === 'spot' ? 'Fondo blanco' : fo.n)}</span></button>`,
       S.fam !== 'spot' ? `<button type="button" class="hud-chip" data-hud="cielo">${ICO_CIELO[cielo]}<span>${esc(cieloHud)}</span></button>` : '',
       luzCorta ? `<button type="button" class="hud-chip" data-hud="luz">${ph('sun-dim')}<span>${esc(luzCorta)}</span></button>` : ''
     ].filter(Boolean).join('');
     D.hudDer.innerHTML = [
-      S.fam !== 'spot' ? `<button type="button" class="hud-chip hud-cam" data-cam-ciclo title="Toca para alternar ángulo de cámara">${ph('camera')}<span>${esc(camNom)}</span></button>` : '',
-      `<span class="fmtTag">${esc(M.FMTN[F.fmt])}</span>`
+      S.fam !== 'spot' ? `<button type="button" class="hud-chip hud-cam" data-cam-ciclo title="Toca para alternar ángulo de cámara">${ph('camera')}<span>${esc(camNom)}</span></button>` : ''
     ].filter(Boolean).join('');
     D.hudSig = hudSig;
   }
@@ -843,8 +846,8 @@ function pintarLienzo() {
   L.setAttribute('aria-label', `Tablero interactivo: ${FAM_T[S.fam]}, ${M.FMTN[F.fmt]}`);
   if (typeof marcarSel === 'function' && selPz) requestAnimationFrame(marcarSel);
   $('#pie').textContent = S.fam === 'spot'
-    ? 'Arrastra fichas para moverlas o sacarlas, o tócalas para acciones rápidas.'
-    : 'Deja el sol donde lo quieres: más abajo, más atardecer. Toca el cielo para cambiarlo o mueve fichas entre las 6 casillas.';
+    ? 'Arrastra fichas para moverlas o tócalas para editarlas.'
+    : 'Arrastra el sol o las fichas · toca el cielo para cambiarlo.';
   pintarBarraLienzo();
 }
 function pintarBarraLienzo() {
@@ -856,9 +859,38 @@ function pintarBarraLienzo() {
 }
 
 /* ---------- pasos para ChatGPT ---------- */
-let pasoVisto = null;
+let pasoVisto = null, tCtaOk = null;
+function actualizarCtaPrincipal(pasos) {
+  const bHero = $('#bCopiarHero'), bMov = $('#bmCopiar'), meta = $('#ctaMeta');
+  const conRef = !!(F.ref && F.ref.usar);
+  if (!pasos.length) {
+    if (bHero) { bHero.disabled = true; bHero.querySelector('span').textContent = 'Copiar prompt'; }
+    if (bMov) { bMov.disabled = true; bMov.querySelector('span').textContent = 'Copiar prompt'; }
+    if (meta) meta.textContent = 'Agrega personas, lugar o vehículo para empezar.';
+    return;
+  }
+  const uno = pasos.length === 1;
+  const sig = uno ? 0 : Math.max(0, pasos.findIndex(p => !S.done[p.id]));
+  const lbl = uno ? (pasos[0].btn || 'Copiar prompt') : `Copiar paso ${sig + 1} de ${pasos.length}`;
+  if (bHero) { bHero.disabled = false; bHero.dataset.sig = String(sig); if (!bHero.classList.contains('copiado')) bHero.querySelector('span').textContent = lbl; }
+  if (bMov) { bMov.disabled = false; bMov.dataset.sig = String(sig); if (!bMov.classList.contains('copiado')) bMov.querySelector('span').textContent = uno ? 'Copiar prompt' : `Paso ${sig + 1}/${pasos.length}`; }
+  if (meta) {
+    if (uno) meta.textContent = conRef ? 'Pégalo en ChatGPT con tu imagen + referencias del banco' : 'Pégalo en un chat nuevo junto con las referencias';
+    else meta.textContent = `${pasos.filter(p => S.done[p.id]).length} de ${pasos.length} pasos listos`;
+  }
+}
+function confirmarCopiaCta() {
+  clearTimeout(tCtaOk);
+  const btns = [$('#bCopiarHero'), $('#bmCopiar')].filter(Boolean);
+  btns.forEach(b => { b.classList.add('copiado'); const sp = b.querySelector('span'); if (sp) sp.textContent = '¡Prompt copiado!'; });
+  tCtaOk = setTimeout(() => {
+    btns.forEach(b => b.classList.remove('copiado'));
+    actualizarCtaPrincipal(M.pasos());
+  }, 1800);
+}
 function pintarPasos() {
   const pasos = M.pasos();
+  actualizarCtaPrincipal(pasos);
   const caja = $('#pasos');
   if (!pasos.length) { caja.innerHTML = '<div class="paso"><p>Agrega personas, un fondo o un vehículo para armar el prompt.</p></div>'; return; }
   const uno = pasos.length === 1;
@@ -872,11 +904,10 @@ function pintarPasos() {
     const p = pasos[0];
     caja.innerHTML = `
     <div class="paso entrega ${S.done[p.id] ? 'hecho' : ''}">
-      <h3>Tu prompt está listo</h3>
-      <section class="e-paso">
-        <h4>Cópialo y pégalo en un chat nuevo de tu proyecto en ChatGPT</h4>
+      <section class="e-paso e-copiar-sec">
+        <h4>Pega el prompt en un chat nuevo de ChatGPT</h4>
         <div class="fila">
-          <button class="btn prim copiar-grande" data-copiar="0">${ICO_COPIAR}${esc(p.btn)}</button>
+          <button class="btn linea" data-copiar="0">${ICO_COPIAR}${esc(p.btn)}</button>
           ${p.alt ? `<button class="btn linea" data-alt="0">${esc(p.alt[0])}</button>` : ''}
         </div>
       </section>
@@ -1047,6 +1078,7 @@ async function recibirImagen(archivo) {
 let tabActiva = 'entregar';
 function cambiarTab(tab) {
   tabActiva = tab;
+  if (selPz) { selPz = null; marcarSel(); }
   document.querySelectorAll('.estudio-tabs [role="tab"]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
   $('#panelEntregar').hidden = tab !== 'entregar';
   $('#panelRevisar').hidden = tab !== 'revisar';
@@ -1250,7 +1282,7 @@ function contenidoPop(k) {
         <div class="pie-pop"><button class="btn prim chico" data-listo>Listo</button></div>`;
     }
     case 'fondo': return `<div class="fondos"><button data-set-blanco aria-pressed="${S.fam === 'spot'}" title="Personas u objetos sobre blanco, sin piso, cielo ni escenario."><span class="ph ph-blanco">${ph('selection-slash')}</span><span>Fondo blanco</span></button>${Object.entries(M.FONDOS).map(([v, f]) => `<button data-set-fondo="${v}" aria-pressed="${S.fam !== 'spot' && S.fondo === v}" title="${esc(f.d)}"><span class="ph ph-stage cielo-${esc(S.cielo || 'dia')}">${escenarioSvg(v, S.cielo || 'dia')}</span><span>${esc(f.n)}</span></button>`).join('')}</div>`;
-    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).filter(([v]) => v !== 'blanco').map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div><p class="nota">También puedes arrastrar el sol en el tablero: más abajo, más atardecer.</p>${F.sol ? `<div class="pie-pop"><button class="btn linea chico" data-sol-auto>Quitar posición del sol</button></div>` : ''}`;
+    case 'cielo': return `<div class="cielo-grid">${Object.entries(M.CIELO).filter(([v]) => v !== 'blanco').map(([v, c]) => `<button type="button" class="cielo-card" data-set-cielo="${v}" aria-pressed="${S.cielo === v}"><span class="cielo-sw csw-${v}">${ICO_CIELO[v] || ''}</span><span>${esc(c.n)}</span></button>`).join('')}</div><p class="nota">También puedes arrastrar el sol en el tablero: más abajo, más atardecer.</p>${F.sol ? `<div class="pie-pop"><button class="btn linea chico" data-sol-auto>Quitar posición del sol</button></div>` : ''}<h4>Parte de arriba</h4><div class="ops">${op('set-fundido', '', !F.fundido, 'Sin fundido', 'El cielo llega con su color hasta el borde de arriba.', opIco('square'))}${op('set-fundido', '1', !!F.fundido, 'Fundido a blanco', 'La parte de arriba se disuelve en blanco. Sirve de día, al atardecer y de noche.', opIco('gradient'))}</div>`;
     case 'gente': return `<h4>Personas</h4><div class="conta"><button data-n="-1" aria-label="Una persona menos">−</button><b>${S.pz.p ? S.n : 0}</b><button data-n="1" aria-label="Una persona más">+</button><span class="nota">Exactamente las que aparecen. Ni una más.</span></div>
       ${S.pz.p ? `<h4>Mascotas</h4><div class="chips">${M.PTIPO.map(t => `<button data-addpet="${t}">+ ${t}</button>`).join('')}${S.pets.length ? `<button data-quitarpets>Sin mascotas</button>` : ''}</div>` : ''}
       <p class="nota">Edad, piel, cabello y ropa de cada uno están en «Afinar detalles».</p>`;
@@ -1365,7 +1397,7 @@ $('#prods').innerHTML = Object.keys(M.PROD).map(p => `<button type="button" data
 $('#prods').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cambio(() => aplicarProducto(b.dataset.p)); });
 $('#detNav')?.addEventListener('click', e => { const b = e.target.closest('[data-det]'); if (b) abrirDet(b.dataset.det); });
 $('#frase').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ficha')) { e.preventDefault(); e.target.click(); } });
-$('#frase').addEventListener('click', e => { const b = e.target.closest('.ficha'); if (!b) return; if (fichaAbierta === b.dataset.k) cerrarPop(); else abrirPop(b); });
+$('#frase').addEventListener('click', e => { const b = e.target.closest('.ficha'); if (!b) return; e.stopPropagation(); if (fichaAbierta === b.dataset.k) cerrarPop(); else abrirPop(b); });
 $('#avisos').addEventListener('click', e => {
   const f = e.target.closest('[data-fix]')?.dataset.fix; if (!f) return;
   if (f === 'accion') { const b = document.querySelector('#frase .ficha[data-k="acc"]'); if (b) abrirPop(b); return; }
@@ -1411,7 +1443,10 @@ pop.addEventListener('input', e => {
   document.querySelector('.ficha[data-k="acc"]')?.setAttribute('aria-expanded', 'true');
 });
 pop.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'accTxt' && !e.shiftKey) { e.preventDefault(); cerrarPop(true); } });
-document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.ficha') && !e.target.closest('#lienzo')) cerrarPop(); });
+document.addEventListener('click', e => {
+  if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.ficha') && !e.target.closest('#lienzo') && !e.target.closest('#lienzoHud')) cerrarPop();
+  if (selPz && !e.target.closest('#lienzo') && !e.target.closest('#herrDock')) { selPz = null; marcarSel(); }
+});
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!pop.hidden) cerrarPop(true); else if (!panel.hidden) cerrarPanel(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); deshacer(); }
@@ -1501,6 +1536,7 @@ $('#pasos').addEventListener('click', e => {
   const p = pasos[+b.dataset.copiar]; if (!p) return;
   const texto = M.promptDe(p);
   copiar(texto, pasos.length === 1 ? 'Prompt copiado. Pégalo en ChatGPT.' : `Paso ${+b.dataset.copiar + 1} copiado`);
+  confirmarCopiaCta();
   if (!sinMov()) document.querySelectorAll('#lienzo .sujeto').forEach((el, idx) => { setTimeout(() => { el.classList.remove('anim-celebrate'); void el.offsetWidth; el.classList.add('anim-celebrate'); setTimeout(() => el.classList.remove('anim-celebrate'), 760); }, idx * 55); });
   S.done[p.id] = true;
   if (p.rev) revi = {piezas: p.rev, pieza: p.rev[p.rev.length - 1], estado: '', probs: new Set(), nota: ''};
@@ -1721,16 +1757,18 @@ function irA(dest) {
 var selPz = null; // pieza seleccionada en la vista previa: 'veh', 'p0', 'm1'…
 const nombrePieza = ir => ir === 'veh' ? (F.vtipo === 'SUV' ? 'el SUV' : 'el vehículo') : ir[0] === 'p' ? `la persona ${+ir.slice(1) + 1}` : `${/a$/.test(S.pets[+ir.slice(1)]?.tipo || '') ? 'la' : 'el'} ${S.pets[+ir.slice(1)]?.tipo || 'mascota'}`;
 function marcarSel() {
-  const L = $('#lienzo');
+  const L = $('#lienzo'), dock = $('#herrDock');
   L.querySelector('.herr')?.remove();
   L.querySelectorAll('.fg.selPz').forEach(f => f.classList.remove('selPz'));
   const f = selPz && L.querySelector(`.fg[data-ir="${selPz}"]`);
-  if (!f) { selPz = null; return; }
+  if (!f) {
+    selPz = null;
+    if (dock) { dock.hidden = true; dock.innerHTML = ''; }
+    return;
+  }
   f.classList.add('selPz');
-  const rl = L.getBoundingClientRect(), rf = f.getBoundingClientRect();
-  const arriba = rf.top - rl.top > 64;
 
-  // Globito de acciones rápidas sincronizado con el estado real de motor.js
+  // Barra contextual debajo del tablero (nunca tapa los botones superiores del tablero)
   let botones = '';
   if (selPz === 'veh') {
     const colV = hexDe(F.vcolor);
@@ -1750,15 +1788,13 @@ function marcarSel() {
         + `<button type="button" data-herr="mtam">${ph('arrows-out-simple')}${esc(cap(m.tam))}</button>`;
     }
   }
-  botones += `<span class="herr-sep" aria-hidden="true"></span><button type="button" data-herr="editar">${ph('sliders-horizontal')}Editar</button><button type="button" data-herr="quitar">${ph('trash')}Quitar</button>`;
+  botones += `<span class="herr-sep" aria-hidden="true"></span><button type="button" data-herr="editar">${ph('sliders-horizontal')}Editar</button><button type="button" data-herr="quitar">${ph('trash')}Quitar</button><button type="button" class="herr-cerrar" data-herr="cerrar" aria-label="Cerrar acciones rápidas">×</button>`;
 
-  L.insertAdjacentHTML('beforeend', `<div class="herr${arriba ? '' : ' abajo'}" role="toolbar" aria-label="Acciones para ${esc(nombrePieza(selPz))}">${botones}</div>`);
-  const bar = L.querySelector('.herr');
-  const bw = bar ? bar.offsetWidth : 240;
-  const cx = rf.left - rl.left + rf.width / 2;
-  const x = Math.min(rl.width - bw / 2 - 8, Math.max(bw / 2 + 8, cx));
-  bar.style.left = Math.round(x) + 'px';
-  bar.style.top = Math.round(arriba ? rf.top - rl.top - 10 : rf.bottom - rl.top + 10) + 'px';
+  if (dock) {
+    dock.setAttribute('aria-label', `Acciones para ${nombrePieza(selPz)}`);
+    dock.innerHTML = `<span class="herr-tit">${esc(cap(nombrePieza(selPz)))}</span><div class="herr-btns">${botones}</div>`;
+    dock.hidden = false;
+  }
 }
 function quitarPieza(ir) {
   const nom = nombrePieza(ir);
@@ -2025,6 +2061,44 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitarPieza(selPz); }
   if (e.key === 'Escape') { selPz = null; marcarSel(); }
 });
+function aplicarAccionHerr(h) {
+  const ir = selPz, act = h.dataset.herr;
+  if (act === 'cerrar') { selPz = null; marcarSel(); return; }
+  if (!ir) return;
+  if (act === 'quitar') return quitarPieza(ir);
+  if (act === 'editar') { selPz = null; marcarSel(); irA(ir); return; }
+  if (act === 'vcolor') return cambio(() => { const i = M.VCOL.indexOf(F.vcolor); F.vcolor = M.VCOL[(i + 1) % M.VCOL.length]; });
+  if (act === 'vtipo') return cambio(() => { const i = M.VTIPO.indexOf(F.vtipo); F.vtipo = M.VTIPO[(i + 1) % M.VTIPO.length]; });
+  if (act === 'pemo' && ir?.[0] === 'p') return cambio(() => { const p = S.people[+ir.slice(1)]; if (p) p.emo = p.emo === h.dataset.v ? 'según la escena' : h.dataset.v; });
+  if (act === 'pen' && ir?.[0] === 'p') return cambio(() => { const p = S.people[+ir.slice(1)]; if (p) p.en = p.en === 'v' ? 'fuera' : 'v'; });
+  if (act === 'mtipo' && ir?.[0] === 'm') return cambio(() => { const m = S.pets[+ir.slice(1)]; if (m) m.tipo = M.PTIPO[(M.PTIPO.indexOf(m.tipo) + 1) % M.PTIPO.length]; });
+  if (act === 'mtam' && ir?.[0] === 'm') return cambio(() => { const m = S.pets[+ir.slice(1)]; if (m) m.tam = M.PTAM[(M.PTAM.indexOf(m.tam) + 1) % M.PTAM.length]; });
+}
+$('#lienzoHud')?.addEventListener('click', e => {
+  if (e.target.closest('[data-cam-ciclo]')) { e.stopPropagation(); ciclarCamaraTab(); return; }
+  const hud = e.target.closest('[data-hud]');
+  if (!hud) return;
+  e.stopPropagation();
+  if (hud.dataset.hud === 'color') { detAbierto = 'color'; pintarAfinar(); $('#afinar')?.scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+  const b = document.querySelector(`.ficha[data-k="${hud.dataset.hud}"]`);
+  if (b) abrirPop(b);
+});
+$('#herrDock')?.addEventListener('click', e => {
+  const h = e.target.closest('[data-herr]');
+  if (h) { e.stopPropagation(); aplicarAccionHerr(h); }
+});
+function dispararCopiaPrincipal(btn) {
+  const sig = btn?.dataset.sig || '0';
+  const target = $(`#pasos [data-copiar="${sig}"]`) || $('#pasos [data-copiar="0"]');
+  if (target) { target.click(); return; }
+  const pasos = M.pasos();
+  if (pasos[0]) { copiar(M.promptDe(pasos[0]), 'Prompt copiado. Pégalo en ChatGPT.'); confirmarCopiaCta(); }
+}
+$('#bCopiarHero')?.addEventListener('click', e => dispararCopiaPrincipal(e.currentTarget));
+$('#bmTablero')?.addEventListener('click', () => {
+  $('#lienzo')?.scrollIntoView({behavior: sinMov() ? 'auto' : 'smooth', block: 'center'});
+});
+$('#bmCopiar')?.addEventListener('click', e => dispararCopiaPrincipal(e.currentTarget));
 $('#lienzo').addEventListener('click', tocarLienzo);
 $('#lienzo').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.fg[data-ir]')) { e.preventDefault(); tocarLienzo(e); } });
 
